@@ -1,0 +1,28 @@
+<svg viewBox="0 0 400 300" xmlns="http://www.w3.org/2000/svg">
+  <!-- Define a style for black fill -->
+  <defs>
+    <style>
+      .vn-char { fill: black; }
+    </style>
+  </defs>
+  
+  <!-- V Letter -->
+  <g class="vn-char">
+    <!-- Left diagonal of V -->
+    <polygon points="40,40 100,40 130,180 80,180"/>
+    <!-- Right diagonal of V -->
+    <polygon points="100,40 160,40 110,180 80,180"/>
+  </g>
+  
+  <!-- W Letter (double V) -->
+  <g class="vn-char">
+    <!-- First left diagonal -->
+    <polygon points="200,40 260,40 290,180 240,180"/>
+    <!-- First right diagonal -->
+    <polygon points="260,40 300,40 250,180 240,180"/>
+    <!-- Second left diagonal -->
+    <polygon points="310,40 370,40 400,180 350,180"/>
+    <!-- Second right diagonal -->
+    <polygon points="370,40 430,40 380,180 350,180"/>
+  </g>
+</svg>

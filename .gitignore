@@ -1,0 +1,10 @@
+# Root repo (matches github.com/MominaQasim/Vestinova layout)
+.DS_Store
+Thumbs.db
+*.log
+.idea/
+.vscode/
+*.local
+.claude/
+**/.claude/
+*.lnk

@@ -1,0 +1,462 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* LIGHT — pearl #F6F3EE, warm beige #E8DDD0, espresso ink, champagne #D6B36A */
+:root {
+  --button-outline: rgba(17, 17, 17, 0.08);
+  --badge-outline: rgba(17, 17, 17, 0.05);
+  --opaque-button-border-intensity: -8;
+  --elevate-1: rgba(17, 17, 17, 0.04);
+  --elevate-2: rgba(17, 17, 17, 0.08);
+
+  --brand-gold: 43 59% 63%;
+  --brand-champagne: 43 59% 63%;
+  --brand-olive: 146 10% 36%;
+  --brand-platinum: 35 28% 90%;
+  --brand-taupe: 33 18% 58%;
+  --brand-cocoa: 28 38% 38%;
+
+  --background: 40 33% 95%;
+  --foreground: 240 6% 12%;
+  --border: 33 18% 84%;
+  --card: 40 28% 94%;
+  --card-foreground: 240 6% 12%;
+  --card-border: 33 16% 86%;
+  --sidebar: 40 30% 94%;
+  --sidebar-foreground: 240 6% 12%;
+  --sidebar-border: 33 18% 86%;
+  --sidebar-primary: 0 0% 6.7%;
+  --sidebar-primary-foreground: 40 33% 96%;
+  --sidebar-accent: 35 32% 90%;
+  --sidebar-accent-foreground: 240 6% 12%;
+  --sidebar-ring: 43 59% 55%;
+  --popover: 40 30% 96%;
+  --popover-foreground: 240 6% 12%;
+  --popover-border: 33 18% 86%;
+  /* Semantic primary for non-button surfaces; CTAs use gradient in button */
+  --primary: 0 0% 6.7%;
+  --primary-foreground: 40 33% 96%;
+  --secondary: 35 32% 90%;
+  --secondary-foreground: 240 6% 14%;
+  --muted: 35 24% 91%;
+  --muted-foreground: 240 5% 42%;
+  --accent: 38 38% 92%;
+  --accent-foreground: 240 6% 12%;
+  --destructive: 0 72% 42%;
+  --destructive-foreground: 0 0% 98%;
+  --input: 33 18% 82%;
+  --ring: 43 59% 55%;
+  --chart-1: 0 0% 6.7%;
+  --chart-2: 43 59% 63%;
+  --chart-3: 146 10% 36%;
+  --chart-4: 28 38% 38%;
+  --chart-5: 33 18% 58%;
+  --font-sans: "Manrope", "Inter", system-ui, sans-serif;
+  --font-serif: "Cormorant Garamond", "Playfair Display", "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --radius: 1rem;
+
+  --shadow-2xs: 0 1px 2px hsl(0 0% 0% / 0.04);
+  --shadow-xs: 0 12px 32px hsl(0 0% 0% / 0.06);
+  --shadow-sm: 0 20px 50px hsl(0 0% 0% / 0.08);
+  --shadow: 0 28px 64px hsl(0 0% 0% / 0.09);
+  --shadow-md: 0 36px 80px hsl(0 0% 0% / 0.1);
+  --shadow-lg: 0 48px 100px hsl(0 0% 0% / 0.11);
+  --shadow-xl: 0 56px 120px hsl(0 0% 0% / 0.12);
+  --shadow-2xl: 0 72px 140px hsl(0 0% 0% / 0.14);
+  --tracking-normal: 0em;
+  --spacing: 0.25rem;
+
+/* Fallback for older browsers */
+  --sidebar-primary-border: hsl(var(--sidebar-primary));
+  --sidebar-primary-border: hsl(from hsl(var(--sidebar-primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --sidebar-accent-border: hsl(var(--sidebar-accent));
+  --sidebar-accent-border: hsl(from hsl(var(--sidebar-accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --primary-border: hsl(var(--primary));
+  --primary-border: hsl(from hsl(var(--primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --secondary-border: hsl(var(--secondary));
+  --secondary-border: hsl(from hsl(var(--secondary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --muted-border: hsl(var(--muted));
+  --muted-border: hsl(from hsl(var(--muted)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --accent-border: hsl(var(--accent));
+  --accent-border: hsl(from hsl(var(--accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --destructive-border: hsl(var(--destructive));
+  --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+}
+
+.dark {
+  --button-outline: rgba(246, 243, 238, 0.1);
+  --badge-outline: rgba(246, 243, 238, 0.06);
+  --opaque-button-border-intensity: 10;
+  --elevate-1: rgba(255, 255, 255, 0.04);
+  --elevate-2: rgba(255, 255, 255, 0.085);
+
+  --brand-gold: 43 59% 63%;
+  --brand-champagne: 43 59% 63%;
+  --brand-olive: 146 11% 40%;
+  --brand-platinum: 40 12% 78%;
+  --brand-taupe: 33 12% 52%;
+  --brand-cocoa: 28 32% 32%;
+
+  /* #0D0D0F · #151618 · #111111 — layered matte luxury */
+  --background: 240 7% 5.5%;
+  --foreground: 40 28% 94%;
+  --border: 210 8% 18%;
+  --card: 210 7% 9%;
+  --card-foreground: 40 28% 94%;
+  --card-border: 210 7% 14%;
+  --sidebar: 240 6% 5%;
+  --sidebar-foreground: 40 28% 92%;
+  --sidebar-border: 210 7% 16%;
+  --sidebar-primary: 43 59% 63%;
+  --sidebar-primary-foreground: 240 10% 8%;
+  --sidebar-accent: 210 6% 12%;
+  --sidebar-accent-foreground: 40 26% 90%;
+  --sidebar-ring: 43 59% 55%;
+  --popover: 210 7% 10%;
+  --popover-foreground: 40 28% 94%;
+  --popover-border: 210 8% 17%;
+  --primary: 43 59% 63%;
+  --primary-foreground: 240 10% 8%;
+  --secondary: 210 6% 12%;
+  --secondary-foreground: 40 24% 88%;
+  --muted: 210 5% 14%;
+  --muted-foreground: 40 12% 60%;
+  --accent: 210 7% 14%;
+  --accent-foreground: 40 28% 94%;
+  --destructive: 0 50% 42%;
+  --destructive-foreground: 40 33% 98%;
+  --input: 210 8% 20%;
+  --ring: 43 59% 55%;
+  --chart-1: 43 59% 63%;
+  --chart-2: 40 28% 94%;
+  --chart-3: 146 11% 40%;
+  --chart-4: 28 32% 36%;
+  --chart-5: 33 12% 55%;
+  --shadow-2xs: 0 4px 28px hsl(0 0% 0% / 0.5);
+  --shadow-xs: 0 14px 44px hsl(0 0% 0% / 0.52);
+  --shadow-sm: 0 22px 60px hsl(0 0% 0% / 0.54);
+  --shadow: 0 30px 76px hsl(0 0% 0% / 0.55);
+  --shadow-md: 0 40px 92px hsl(0 0% 0% / 0.56);
+  --shadow-lg: 0 52px 108px hsl(0 0% 0% / 0.58);
+  --shadow-xl: 0 62px 124px hsl(0 0% 0% / 0.6);
+  --shadow-2xl: 0 76px 148px hsl(0 0% 0% / 0.62);
+
+/* Fallback for older browsers */
+  --sidebar-primary-border: hsl(var(--sidebar-primary));
+  --sidebar-primary-border: hsl(from hsl(var(--sidebar-primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --sidebar-accent-border: hsl(var(--sidebar-accent));
+  --sidebar-accent-border: hsl(from hsl(var(--sidebar-accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --primary-border: hsl(var(--primary));
+  --primary-border: hsl(from hsl(var(--primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --secondary-border: hsl(var(--secondary));
+  --secondary-border: hsl(from hsl(var(--secondary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --muted-border: hsl(var(--muted));
+  --muted-border: hsl(from hsl(var(--muted)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --accent-border: hsl(var(--accent));
+  --accent-border: hsl(from hsl(var(--accent)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+
+  /* Fallback for older browsers */
+  --destructive-border: hsl(var(--destructive));
+  --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    scroll-padding-top: 7.5rem;
+  }
+
+  body {
+    @apply font-sans antialiased bg-background text-foreground;
+    /* Centered washes only — avoids a heavy pool / “smudge” in the top-left (e.g. behind dashboard + header margins) */
+    background-image:
+      radial-gradient(ellipse 78% 52% at 50% -18%, hsl(43 38% 92% / 0.42) 0%, transparent 52%),
+      radial-gradient(ellipse 65% 48% at 100% 0%, hsl(35 28% 91% / 0.48) 0%, transparent 46%),
+      linear-gradient(180deg, hsl(40 33% 96%) 0%, hsl(40 28% 93%) 100%);
+    min-height: 100vh;
+  }
+
+  .dark body {
+    background-image:
+      radial-gradient(ellipse 85% 55% at 50% -12%, hsl(43 42% 22% / 0.16) 0%, transparent 48%),
+      radial-gradient(ellipse 60% 45% at 100% 8%, hsl(210 10% 10% / 0.9) 0%, transparent 42%),
+      linear-gradient(180deg, hsl(240 7% 5.5%) 0%, hsl(210 8% 6%) 100%);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .brand-serif {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+
+  ::selection {
+    background: hsl(var(--brand-gold) / 0.28);
+    color: hsl(var(--foreground));
+  }
+}
+
+/**
+ * Using the elevate system.
+ * Automatic contrast adjustment.
+ *
+ * <element className="hover-elevate" />
+ * <element className="active-elevate-2" />
+ *
+ * // Using the tailwind utility when a data attribute is "on"
+ * <element className="toggle-elevate data-[state=on]:toggle-elevated" />
+ * // Or manually controlling the toggle state
+ * <element className="toggle-elevate toggle-elevated" />
+ *
+ * Elevation systems have to handle many states.
+ * - not-hovered, vs. hovered vs. active  (three mutually exclusive states)
+ * - toggled or not
+ * - focused or not (this is not handled with these utilities)
+ *
+ * Even without handling focused or not, this is six possible combinations that
+ * need to be distinguished from eachother visually.
+ */
+@layer utilities {
+
+  /* Hide ugly search cancel button in Chrome until we can style it properly */
+  input[type="search"]::-webkit-search-cancel-button {
+    @apply hidden;
+  }
+
+  /* Placeholder styling for contentEditable div */
+  [contenteditable][data-placeholder]:empty::before {
+    content: attr(data-placeholder);
+    color: hsl(var(--muted-foreground));
+    pointer-events: none;
+  }
+
+  /* .no-default-hover-elevate/no-default-active-elevate is an escape hatch so consumers of
+   * buttons/badges can remove the automatic brightness adjustment on interactions
+   * and program their own. */
+  .no-default-hover-elevate {}
+
+  .no-default-active-elevate {}
+
+
+  /**
+   * Toggleable backgrounds go behind the content. Hoverable/active goes on top.
+   * This way they can stack/compound. Both will overlap the parent's borders!
+   * So borders will be automatically adjusted both on toggle, and hover/active,
+   * and they will be compounded.
+   */
+  .toggle-elevate::before,
+  .toggle-elevate-2::before {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0px;
+    /*border-radius: inherit;   match rounded corners */
+    border-radius: inherit;
+    z-index: -1;
+    /* sits behind content but above backdrop */
+  }
+
+  .toggle-elevate.toggle-elevated::before {
+    background-color: var(--elevate-2);
+  }
+
+  /* If there's a 1px border, adjust the inset so that it covers that parent's border */
+  .border.toggle-elevate::before {
+    inset: -1px;
+  }
+
+  /* Does not work on elements with overflow:hidden! */
+  .hover-elevate:not(.no-default-hover-elevate),
+  .active-elevate:not(.no-default-active-elevate),
+  .hover-elevate-2:not(.no-default-hover-elevate),
+  .active-elevate-2:not(.no-default-active-elevate) {
+    position: relative;
+    z-index: 0;
+  }
+
+  .hover-elevate:not(.no-default-hover-elevate)::after,
+  .active-elevate:not(.no-default-active-elevate)::after,
+  .hover-elevate-2:not(.no-default-hover-elevate)::after,
+  .active-elevate-2:not(.no-default-active-elevate)::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 0px;
+    /*border-radius: inherit;   match rounded corners */
+    border-radius: inherit;
+    z-index: 999;
+    /* sits in front of content */
+  }
+
+  .hover-elevate:hover:not(.no-default-hover-elevate)::after,
+  .active-elevate:active:not(.no-default-active-elevate)::after {
+    background-color: var(--elevate-1);
+  }
+
+  .hover-elevate-2:hover:not(.no-default-hover-elevate)::after,
+  .active-elevate-2:active:not(.no-default-active-elevate)::after {
+    background-color: var(--elevate-2);
+  }
+
+  /* If there's a 1px border, adjust the inset so that it covers that parent's border */
+  .border.hover-elevate:not(.no-hover-interaction-elevate)::after,
+  .border.active-elevate:not(.no-active-interaction-elevate)::after,
+  .border.hover-elevate-2:not(.no-hover-interaction-elevate)::after,
+  .border.active-elevate-2:not(.no-active-interaction-elevate)::after,
+  .border.hover-elevate:not(.no-hover-interaction-elevate)::after {
+    inset: -1px;
+  }
+}
+
+@layer components {
+  .luxury-container {
+    @apply max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-10;
+  }
+
+  .page-with-navbar {
+    @apply pt-[7.25rem] md:pt-[8.25rem];
+  }
+
+  .soft-panel {
+    @apply rounded-2xl border border-border/60 bg-card/75 backdrop-blur-xl;
+    box-shadow: var(--shadow-sm), 0 0 0 1px hsl(var(--card-border) / 0.25);
+  }
+
+  .glass-card {
+    border-color: hsl(33 18% 82% / 0.55);
+    @apply rounded-2xl border bg-background/60 shadow-[var(--shadow-xs)];
+    backdrop-filter: blur(22px) saturate(1.15);
+    -webkit-backdrop-filter: blur(22px) saturate(1.15);
+  }
+
+  .dark .glass-card {
+    border-color: rgb(246 243 238 / 0.1);
+    background-color: hsl(var(--card) / 0.55);
+    box-shadow:
+      var(--shadow-sm),
+      0 0 0 1px hsl(43 59% 63% / 0.08),
+      0 0 48px -20px hsl(43 59% 50% / 0.12);
+  }
+
+  /* Premium CTA shimmer (use on buttons with overflow-hidden) */
+  @keyframes btn-shimmer {
+    0% {
+      transform: translateX(-120%) skewX(-12deg);
+    }
+    100% {
+      transform: translateX(180%) skewX(-12deg);
+    }
+  }
+
+  .btn-shimmer-hover {
+    position: relative;
+  }
+
+  .btn-shimmer-hover::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+      105deg,
+      transparent 0%,
+      hsl(0 0% 100% / 0.22) 45%,
+      transparent 70%
+    );
+    transform: translateX(-120%) skewX(-12deg);
+    pointer-events: none;
+  }
+
+  .btn-shimmer-hover:hover::after {
+    animation: btn-shimmer 0.85s cubic-bezier(0.33, 1, 0.68, 1) forwards;
+  }
+
+  .btn-shimmer-hover > * {
+    position: relative;
+    z-index: 2;
+  }
+
+  .luxury-grain {
+    opacity: 0.14;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%22120%22%3E%3Cfilter id=%22n%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.85%22 numOctaves=%224%22 stitchTiles=%22stitch%22/%3E%3C/filter%3E%3Crect width=%22120%22 height=%22120%22 filter=%22url(%23n)%22 opacity=%220.5%22/%3E%3C/svg%3E");
+    pointer-events: none;
+  }
+
+  @keyframes auth-aurora {
+    0%,
+    100% {
+      opacity: 0.35;
+      transform: translate(0, 0) scale(1);
+    }
+    50% {
+      opacity: 0.55;
+      transform: translate(1.5%, -1.5%) scale(1.03);
+    }
+  }
+
+  .auth-aurora-blob {
+    animation: auth-aurora 14s ease-in-out infinite;
+  }
+
+  .section-title {
+    @apply font-serif tracking-tight text-3xl md:text-[2.75rem] lg:text-6xl leading-[1.05];
+  }
+
+  .nav-link-ul {
+    position: relative;
+  }
+
+  .nav-link-ul::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: auto;
+    bottom: 0;
+    height: 1px;
+    width: 0;
+    background: hsl(var(--brand-gold));
+    transition: width 0.35s cubic-bezier(0.33, 1, 0.68, 1);
+  }
+
+  .nav-link-ul:hover::after,
+  .nav-link-ul[data-active="true"]::after {
+    width: 100%;
+  }
+
+  .editorial-photo {
+    @apply rounded-3xl overflow-hidden border border-border/60 shadow-xl dark:border-white/[0.08];
+    box-shadow:
+      var(--shadow-md),
+      0 28px 64px hsl(0 0% 0% / 0.12);
+  }
+}
