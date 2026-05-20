@@ -2,6 +2,8 @@ import express from 'express';
 import Listing from '../models/Listing.js';
 import User from '../models/User.js';
 import SaleCampaign from '../models/SaleCampaign.js';
+import Payment from '../models/Payment.js';
+import Promotion from '../models/Promotion.js';
 import { protect, emailVerified } from '../middleware/auth.js';
 import { uploadListingImages } from '../middleware/upload.js';
 
@@ -32,7 +34,6 @@ const listingPayload = (listing) => ({
   seller: listing.seller,
   sellerSnapshot: listing.sellerSnapshot,
   campaignSnapshot: listing.campaignSnapshot,
-  sellFaster: listing.sellFaster,
   title: listing.title,
   description: listing.description,
   category: listing.category,
@@ -83,7 +84,13 @@ router.get('/', async (req, res) => {
 
     if (category && category !== 'all') query.category = category;
     if (brand && brand !== 'all') query.brand = brand;
-    if (city && city !== 'all') query.city = city;
+    if (city && city !== 'all') {
+      const cityTerm = String(city).trim();
+      if (cityTerm) {
+        const escaped = cityTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        query.city = { $regex: escaped, $options: 'i' };
+      }
+    }
     if (condition && condition !== 'all') query.condition = condition;
 
     if (minPrice || maxPrice) {
@@ -101,6 +108,7 @@ router.get('/', async (req, res) => {
     const limitNum = Math.min(Math.max(parseInt(limit, 10) || 12, 1), 50);
     const skip = (pageNum - 1) * limitNum;
 
+    // Fetch base listings
     const [listings, total] = await Promise.all([
       Listing.find(query)
         .sort(sortConfig)
@@ -109,9 +117,56 @@ router.get('/', async (req, res) => {
       Listing.countDocuments(query),
     ]);
 
+    // Fetch active promotions for these listings
+    const listingIds = listings.map((l) => l._id);
+    const now = new Date();
+    const promotions = await Promotion.find({
+      listing: { $in: listingIds },
+      status: 'active',
+      expiresAt: { $gt: now },
+    });
+
+    // Create map of listing -> promotion for easy lookup
+    const promotionMap = {};
+    promotions.forEach((promo) => {
+      promotionMap[promo.listing.toString()] = promo;
+    });
+
+    // Tier ranking for sorting
+    const tierRank = { gold: 3, silver: 2, bronze: 1, none: 0 };
+
+    // Enrich payloads with promotion info and sort by promotion tier
+    const enrichedListings = listings.map((listing) => {
+      const payload = listingPayload(listing);
+      const promo = promotionMap[listing._id.toString()];
+      if (promo) {
+        payload.promotion = {
+          tier: promo.tier,
+          startDate: promo.startDate,
+          expiresAt: promo.expiresAt,
+          daysLeft: Math.ceil((promo.expiresAt.getTime() - now.getTime()) / (24 * 60 * 60 * 1000)),
+        };
+        payload.promotionTierRank = tierRank[promo.tier] || 0;
+      } else {
+        payload.promotion = null;
+        payload.promotionTierRank = 0;
+      }
+      return payload;
+    });
+
+    // Sort by promotion tier (higher tier first), then by creation date within tier
+    enrichedListings.sort((a, b) => {
+      const tierDiff = (b.promotionTierRank || 0) - (a.promotionTierRank || 0);
+      if (tierDiff !== 0) return tierDiff;
+      // Within same tier, sort by promotion start date (newer first) or creation date
+      const dateA = a.promotion?.startDate || a.createdAt;
+      const dateB = b.promotion?.startDate || b.createdAt;
+      return new Date(dateB).getTime() - new Date(dateA).getTime();
+    });
+
     res.json({
       success: true,
-      listings: listings.map(listingPayload),
+      listings: enrichedListings,
       pagination: {
         page: pageNum,
         limit: limitNum,
@@ -323,13 +378,6 @@ router.post('/', protect, emailVerified, uploadListingImages, async (req, res) =
       originalPrice,
       negotiable,
       campaignId,
-      sellFasterEnabled,
-      sellFasterPriorityLabel,
-      sellFasterExpectedSaleDays,
-      sellFasterBestContactTime,
-      sellFasterAllowAutoPriceDrop,
-      sellFasterAutoPriceDropPercent,
-      sellFasterQuickTips,
     } = req.body;
 
     if (!req.user.canSell) {
@@ -368,37 +416,6 @@ router.post('/', protect, emailVerified, uploadListingImages, async (req, res) =
 
     const normalizedPrice = Number(price);
     const normalizedOriginalPrice = originalPrice ? Number(originalPrice) : null;
-
-    const sellFasterEnabledFlag = String(sellFasterEnabled) === 'true';
-    const sellFasterAllowAutoPriceDropFlag = String(sellFasterAllowAutoPriceDrop) === 'true';
-    const sellFasterExpectedDays = sellFasterEnabledFlag && sellFasterExpectedSaleDays
-      ? Number(sellFasterExpectedSaleDays)
-      : null;
-    const sellFasterDropPercent = sellFasterEnabledFlag && sellFasterAllowAutoPriceDropFlag && sellFasterAutoPriceDropPercent
-      ? Number(sellFasterAutoPriceDropPercent)
-      : null;
-
-    if (sellFasterExpectedDays !== null && (!Number.isInteger(sellFasterExpectedDays) || sellFasterExpectedDays < 1 || sellFasterExpectedDays > 60)) {
-      return res.status(400).json({
-        success: false,
-        message: 'sellFasterExpectedSaleDays must be between 1 and 60',
-      });
-    }
-
-    if (sellFasterDropPercent !== null && (!Number.isInteger(sellFasterDropPercent) || sellFasterDropPercent < 1 || sellFasterDropPercent > 30)) {
-      return res.status(400).json({
-        success: false,
-        message: 'sellFasterAutoPriceDropPercent must be between 1 and 30',
-      });
-    }
-
-    const sellFasterPriority = ['standard', 'featured', 'urgent'].includes(String(sellFasterPriorityLabel || ''))
-      ? String(sellFasterPriorityLabel)
-      : 'standard';
-
-    const sellFasterContactTime = ['anytime', 'morning', 'afternoon', 'evening'].includes(String(sellFasterBestContactTime || ''))
-      ? String(sellFasterBestContactTime)
-      : 'anytime';
 
     let campaignSnapshot = null;
     if (campaignId) {
@@ -458,15 +475,6 @@ router.post('/', protect, emailVerified, uploadListingImages, async (req, res) =
       totalQuantity: parsedQuantity,
       originalPrice: normalizedOriginalPrice,
       negotiable: negotiable === undefined ? true : String(negotiable) === 'true',
-      sellFaster: {
-        enabled: sellFasterEnabledFlag,
-        priorityLabel: sellFasterEnabledFlag ? sellFasterPriority : 'standard',
-        expectedSaleDays: sellFasterEnabledFlag ? sellFasterExpectedDays : null,
-        bestContactTime: sellFasterEnabledFlag ? sellFasterContactTime : 'anytime',
-        allowAutoPriceDrop: sellFasterEnabledFlag ? sellFasterAllowAutoPriceDropFlag : false,
-        autoPriceDropPercent: sellFasterEnabledFlag && sellFasterAllowAutoPriceDropFlag ? sellFasterDropPercent : null,
-        quickTips: sellFasterEnabledFlag ? String(sellFasterQuickTips || '') : '',
-      },
       images,
       status: 'active',
       moderationStatus: 'pending',
@@ -477,7 +485,7 @@ router.post('/', protect, emailVerified, uploadListingImages, async (req, res) =
 
     res.status(201).json({
       success: true,
-      message: 'Listing submitted for admin review',
+      message: 'Listing created successfully',
       listing: listingPayload(listing),
     });
   } catch (error) {
@@ -551,49 +559,6 @@ router.put('/:id', protect, emailVerified, async (req, res) => {
         }
       }
     });
-
-    if (req.body.sellFaster !== undefined) {
-      const incoming = req.body.sellFaster || {};
-      const enabled = String(incoming.enabled) === 'true' || incoming.enabled === true;
-      const allowAutoPriceDrop = String(incoming.allowAutoPriceDrop) === 'true' || incoming.allowAutoPriceDrop === true;
-      const expectedSaleDaysRaw = incoming.expectedSaleDays === '' || incoming.expectedSaleDays === null || incoming.expectedSaleDays === undefined
-        ? null
-        : Number(incoming.expectedSaleDays);
-      const autoDropPercentRaw = incoming.autoPriceDropPercent === '' || incoming.autoPriceDropPercent === null || incoming.autoPriceDropPercent === undefined
-        ? null
-        : Number(incoming.autoPriceDropPercent);
-
-      if (expectedSaleDaysRaw !== null && (!Number.isInteger(expectedSaleDaysRaw) || expectedSaleDaysRaw < 1 || expectedSaleDaysRaw > 60)) {
-        return res.status(400).json({
-          success: false,
-          message: 'sellFaster.expectedSaleDays must be between 1 and 60',
-        });
-      }
-
-      if (autoDropPercentRaw !== null && (!Number.isInteger(autoDropPercentRaw) || autoDropPercentRaw < 1 || autoDropPercentRaw > 30)) {
-        return res.status(400).json({
-          success: false,
-          message: 'sellFaster.autoPriceDropPercent must be between 1 and 30',
-        });
-      }
-
-      const priorityLabel = ['standard', 'featured', 'urgent'].includes(String(incoming.priorityLabel || ''))
-        ? String(incoming.priorityLabel)
-        : 'standard';
-      const bestContactTime = ['anytime', 'morning', 'afternoon', 'evening'].includes(String(incoming.bestContactTime || ''))
-        ? String(incoming.bestContactTime)
-        : 'anytime';
-
-      listing.sellFaster = {
-        enabled,
-        priorityLabel: enabled ? priorityLabel : 'standard',
-        expectedSaleDays: enabled ? expectedSaleDaysRaw : null,
-        bestContactTime: enabled ? bestContactTime : 'anytime',
-        allowAutoPriceDrop: enabled ? allowAutoPriceDrop : false,
-        autoPriceDropPercent: enabled && allowAutoPriceDrop ? autoDropPercentRaw : null,
-        quickTips: enabled ? String(incoming.quickTips || '') : '',
-      };
-    }
 
     await listing.save();
 

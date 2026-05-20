@@ -10,8 +10,8 @@ import {
   Sparkles,
   Truck,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { motion, useScroll, useTransform } from "framer-motion";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion, useScroll, useTransform, type MotionValue } from "framer-motion";
 
 import { campaignAPI, listingAPI } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
+import { cn } from "@/lib/utils";
 
 interface ListingCardItem {
   id: string;
@@ -63,23 +64,366 @@ interface BannerAd {
 const fallbackBanners: BannerAd[] = [
   {
     id: "featured-1",
-    title: "Summer Signature Edit",
+    title: "Party Wear",
     subtitle: "Refined silhouettes and artisanal textures curated for the season.",
-    image: "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=1400&h=900&fit=crop",
+    image: "https://static-01.daraz.pk/p/47638d3ae2689cf0b392c25fc966d4b2.jpg",
     bgColor: "from-black/60 via-black/40 to-transparent",
     href: "/categories?sale=discounted",
     buttonLabel: "Shop the Edit",
   },
   {
     id: "featured-2",
+    title: "Formal Wear",
+    subtitle: "Refined silhouettes and artisanal textures curated for the Formal Events.",
+    image: "https://www.beyondeast.com/cdn/shop/files/Shop_3_Piece_Embroidered_Raw_Silk_Suit_Black_for_Women_in_Lahore_Luxury_Formal_Wear_for_Weddings.webp?v=1755499032&width=1350",
+    bgColor: "from-black/60 via-black/40 to-transparent",
+    href: "/categories?sale=discounted",
+    buttonLabel: "Shop the Edit",
+  },
+  {
+    id: "featured-3",
+    title: "Summer Signature Edit",
+    subtitle: "Refined silhouettes and artisanal textures curated for the Ceremony & reception.",
+    image: "https://img.magnific.com/free-photo/fashionable-pale-brunette-long-green-dress-black-jacket-sunglasses-standing-street-daytime-against-wall-light-city-building_197531-24468.jpg?semt=ais_hybrid&w=740&q=80",
+    bgColor: "from-black/60 via-black/40 to-transparent",
+    href: "/categories?sale=discounted",
+    buttonLabel: "Shop the Edit",
+  },
+  {
+    id: "featured-4",
     title: "Heritage Pret Collections",
     subtitle: "Timeless pieces in contemporary cuts for every occasion.",
-    image: "https://images.unsplash.com/photo-1485230895905-ec40ba36b9bc?w=1400&h=900&fit=crop",
+    image: "https://shamaeelansari.com/cdn/shop/files/DSC01902copy.png?v=1763127362&width=500",
     bgColor: "from-black/55 via-black/35 to-transparent",
     href: "/categories?sale=discounted",
     buttonLabel: "Explore Now",
   },
 ];
+
+const CATEGORY_SHOWCASE = [
+  {
+    name: "Bridal Wear",
+    image: "https://images.unsplash.com/photo-1519741497674-611481863552?w=900&h=1200&fit=crop",
+    tagline: "Ceremony & reception",
+  },
+  {
+    name: "Party Wear",
+    image: "https://static-01.daraz.pk/p/47638d3ae2689cf0b392c25fc966d4b2.jpg",
+    tagline: "Evening & celebration",
+  },
+  {
+    name: "Formal Wear",
+    image: "https://www.beyondeast.com/cdn/shop/files/Shop_3_Piece_Embroidered_Raw_Silk_Suit_Black_for_Women_in_Lahore_Luxury_Formal_Wear_for_Weddings.webp?v=1755499032&width=1350",
+    tagline: "Tailored elegance",
+  },
+  {
+    name: "Casual Wear",
+    image: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=900&h=1200&fit=crop",
+    tagline: "Everyday refinement",
+  },
+] as const;
+
+const CATEGORY_SHOWCASE_ADDITIONAL = [
+  {
+    name: "Shoes & Footwear",
+    image: "https://hockshoes.com/cdn/shop/files/11.webp?v=1757935198&width=533",
+    tagline: "Heels, flats & more",
+  },
+  {
+    name: "Accessories",
+    image: "https://cdn.shopify.com/s/files/1/2337/7003/files/20260323230447-0bd038c67ebb403d-media_image-1425d2879bf342779bd7b06253b394a6.jpg",
+    tagline: "Finishing touches",
+  },
+  {
+    name: "Bags & Clutches",
+    image: "https://stylo.pk/cdn/shop/files/P2445248.jpg?v=1777354759&width=600",
+    tagline: "Carry in style",
+  },
+  {
+    name: "Jewelry",
+    image: "https://www.waseemjewellers.com/cdn/shop/articles/High_Jewellery.jpg?v=1722857092&width=1100",
+    tagline: "Statement pieces",
+  },
+] as const;
+
+interface HeroShowcaseSlide {
+  id: string;
+  image: string;
+  kicker: string;
+  title: string;
+  subtitle: string;
+  buttonLabel: string;
+  href: string;
+}
+
+const CAROUSEL_INTERVAL_MS = 5600;
+const HERO_ROTATING_WORDS = ["Bridal couture", "Party edits", "Formal wear", "Designer bags", "Heirloom pret"];
+
+const HERO_TRUST = [
+  { icon: Shield, label: "Verified sellers" },
+  { icon: ShoppingBag, label: "Secure checkout" },
+  { icon: Truck, label: "Nationwide delivery" },
+] as const;
+
+const buildDefaultHeroSlides = (): HeroShowcaseSlide[] => [
+  ...fallbackBanners.map((banner) => ({
+    id: banner.id,
+    image: banner.image,
+    kicker: "Editor's Highlight",
+    title: banner.title,
+    subtitle: banner.subtitle,
+    buttonLabel: banner.buttonLabel,
+    href: banner.href,
+  })),
+  ...CATEGORY_SHOWCASE.map((category) => ({
+    id: `hero-${category.name}`,
+    image: category.image,
+    kicker: "Curated edit",
+    title: category.name,
+    subtitle: category.tagline,
+    buttonLabel: "Shop now",
+    href: `/categories?category=${encodeURIComponent(category.name)}`,
+  })),
+];
+
+const bannerToHeroSlide = (banner: BannerAd): HeroShowcaseSlide => ({
+  id: banner.id,
+  image: banner.image,
+  kicker: "Editor's Highlight",
+  title: banner.title,
+  subtitle: banner.subtitle,
+  buttonLabel: banner.buttonLabel,
+  href: banner.href,
+});
+
+function HeroShowcaseCarousel({
+  slides,
+  imageY,
+  className,
+}: {
+  slides: HeroShowcaseSlide[];
+  imageY: MotionValue<number>;
+  className?: string;
+}) {
+  const [, navigate] = useLocation();
+  const [active, setActive] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [direction, setDirection] = useState(1);
+  const count = slides.length;
+
+  const goTo = (index: number) => {
+    if (count === 0) return;
+    const next = ((index % count) + count) % count;
+    if (next !== active) {
+      const forward = next > active || (active === count - 1 && next === 0);
+      setDirection(forward ? 1 : -1);
+      setActive(next);
+    }
+  };
+
+  useEffect(() => {
+    if (paused || count <= 1) return;
+    const timer = window.setInterval(() => {
+      setDirection(1);
+      setActive((prev) => (prev + 1) % count);
+    }, CAROUSEL_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [paused, count]);
+
+  useEffect(() => {
+    if (active >= count && count > 0) setActive(0);
+  }, [active, count]);
+
+  const thumbWindow = useMemo(() => {
+    if (count === 0) return [];
+    if (count <= 5) return slides.map((s, i) => ({ slide: s, index: i }));
+    const indices: number[] = [];
+    for (let offset = -2; offset <= 2; offset += 1) {
+      indices.push(((active + offset) % count + count) % count);
+    }
+    return indices.map((index) => ({ slide: slides[index], index }));
+  }, [slides, active, count]);
+
+  if (count === 0) return null;
+
+  const slide = slides[active];
+  const slideLabel = String(active + 1).padStart(2, "0");
+  const countLabel = String(count).padStart(2, "0");
+
+  const slideVariants = {
+    enter: (d: number) => ({ opacity: 0, scale: 1.04, x: d > 0 ? "4%" : "-4%" }),
+    center: { opacity: 1, scale: 1, x: 0 },
+    exit: (d: number) => ({ opacity: 0, scale: 1.02, x: d > 0 ? "-3%" : "3%" }),
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.12, duration: 0.75, ease: [0.25, 0.46, 0.45, 1] }}
+      className={cn("relative", className)}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={() => setPaused(false)}
+      aria-roledescription="carousel"
+      aria-label="Featured edits"
+    >
+      <div className="editorial-photo group/carousel relative isolate h-full min-h-[280px] overflow-hidden rounded-[1.5rem] ring-1 ring-black/5 dark:ring-white/[0.08] sm:min-h-[320px] lg:min-h-0 lg:rounded-[1.65rem]">
+        <AnimatePresence mode="wait" custom={direction} initial={false}>
+          <motion.div
+            key={slide.id}
+            custom={direction}
+            variants={slideVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{ duration: 0.7, ease: [0.33, 1, 0.68, 1] }}
+            className="absolute inset-0"
+          >
+            <motion.div style={{ y: imageY }} className="relative h-[112%] w-full">
+              <img
+                src={slide.image}
+                alt={slide.title}
+                className="absolute inset-x-[-4%] top-[-6%] h-[112%] w-[108%] max-w-none object-cover object-[center_20%]"
+              />
+            </motion.div>
+          </motion.div>
+        </AnimatePresence>
+
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_90%_70%_at_75%_15%,hsl(43_59%_63%/0.18),transparent_55%)]" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0D0D0F]/92 via-[#0D0D0F]/35 to-transparent" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0D0D0F]/50 via-transparent to-transparent" />
+
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] bg-white/[0.08]">
+          <motion.div
+            key={`hero-progress-${active}-${paused}`}
+            className="h-full bg-gradient-to-r from-[#E4C88A]/50 via-[#D6B36A] to-[#A67C52]"
+            initial={{ scaleX: 0 }}
+            animate={{ scaleX: 1 }}
+            transition={
+              paused || count <= 1
+                ? { duration: 0 }
+                : { duration: CAROUSEL_INTERVAL_MS / 1000, ease: "linear" }
+            }
+            style={{ transformOrigin: "left" }}
+          />
+        </div>
+
+        {count > 1 ? (
+          <>
+            <button
+              type="button"
+              onClick={() => goTo(active - 1)}
+              className="absolute left-3 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/25 text-white opacity-0 backdrop-blur-xl transition-all duration-300 hover:border-[#D6B36A]/40 hover:bg-black/45 group-hover/carousel:opacity-100 sm:left-4 sm:opacity-100"
+              aria-label="Previous slide"
+            >
+              <ChevronRight className="h-5 w-5 rotate-180" />
+            </button>
+            <button
+              type="button"
+              onClick={() => goTo(active + 1)}
+              className="absolute right-3 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/25 text-white opacity-0 backdrop-blur-xl transition-all duration-300 hover:border-[#D6B36A]/40 hover:bg-black/45 group-hover/carousel:opacity-100 sm:right-4 sm:opacity-100"
+              aria-label="Next slide"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </>
+        ) : null}
+
+        <div className="absolute inset-x-0 bottom-0 z-20 flex flex-col gap-2 p-4 sm:gap-3 sm:p-5 lg:gap-2 lg:p-4">
+          <div className="flex flex-col gap-4 lg:hidden">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={`hero-copy-${slide.id}`}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.45 }}
+                className="max-w-md text-white"
+              >
+                <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-2.5 py-0.5 backdrop-blur-md">
+                  <Sparkles className="h-3 w-3 text-[#E4C88A]" />
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.24em] text-[#E8DDD0]">{slide.kicker}</span>
+                </div>
+                <h2 className="brand-serif mt-2 text-xl leading-tight sm:text-2xl">{slide.title}</h2>
+                <p className="mt-1.5 line-clamp-2 text-[12px] text-white/78">{slide.subtitle}</p>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="mt-3 h-8 rounded-full border border-white/25 bg-[#F6F3EE] px-5 text-[10px] uppercase tracking-[0.16em] text-[#0D0D0F]"
+                  onClick={() => navigate(slide.href)}
+                >
+                  {slide.buttonLabel}
+                </Button>
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            {count > 1 ? (
+              <>
+                <div className="hidden items-center gap-2 lg:flex">
+                  <span className="rounded-full border border-white/15 bg-black/35 px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-[#E8DDD0] backdrop-blur-md">
+                    {slide.kicker}
+                  </span>
+                  <p className="brand-serif text-lg text-white">{slide.title}</p>
+                </div>
+                <div className="flex items-center gap-2 sm:gap-3">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-white/55">
+                    <span className="text-[#E4C88A]">{slideLabel}</span>
+                    <span className="mx-1.5 text-white/30">/</span>
+                    {countLabel}
+                  </p>
+                  <div className="flex items-center gap-1">
+                    {slides.map((item, i) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => goTo(i)}
+                        className={cn(
+                          "h-1 rounded-full transition-all duration-500",
+                          i === active ? "w-6 bg-gradient-to-r from-[#E4C88A] to-[#A67C52]" : "w-1.5 bg-white/30 hover:bg-white/50",
+                        )}
+                        aria-label={`Go to ${item.title}`}
+                        aria-current={i === active ? "true" : undefined}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </>
+            ) : null}
+          </div>
+
+          {count > 1 ? (
+            <div className="flex gap-1.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {thumbWindow.map(({ slide: thumb, index }) => (
+                <button
+                  key={`${thumb.id}-${index}`}
+                  type="button"
+                  onClick={() => goTo(index)}
+                  className={cn(
+                    "relative h-10 w-8 shrink-0 overflow-hidden rounded-md border transition-all duration-300 sm:h-11 sm:w-9",
+                    index === active
+                      ? "border-[#D6B36A] ring-2 ring-[#D6B36A]/40 ring-offset-1 ring-offset-transparent scale-105"
+                      : "border-white/20 opacity-55 hover:opacity-90",
+                  )}
+                  aria-label={`Preview ${thumb.title}`}
+                  aria-current={index === active ? "true" : undefined}
+                >
+                  <img src={thumb.image} alt="" className="h-full w-full object-cover" />
+                  {index === active ? (
+                    <span className="absolute inset-0 bg-gradient-to-t from-[#0D0D0F]/60 to-transparent" />
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </motion.div>
+  );
+}
 
 const toCampaignImage = (image: string, fallbackImage: string) => {
   if (!image) return fallbackImage;
@@ -119,15 +463,6 @@ const ProductCard = ({ item, idx = 0 }: { item: ListingCardItem; idx?: number })
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background/92 via-background/12 to-transparent opacity-95" />
           <div className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100 bg-[radial-gradient(ellipse_at_50%_0%,hsl(43_59%_63%/0.14),transparent_58%)]" />
 
-          {item.condition ? (
-            <Badge
-              variant="secondary"
-              className="absolute left-3 top-3 z-20 rounded-full border border-white/20 bg-[#0D0D0F]/55 px-3 py-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-[#F6F3EE] backdrop-blur-md"
-            >
-              {conditionLabel(item.condition)}
-            </Badge>
-          ) : null}
-
           <button
             onClick={(event) => {
               event.stopPropagation();
@@ -140,7 +475,15 @@ const ProductCard = ({ item, idx = 0 }: { item: ListingCardItem; idx?: number })
           </button>
         </div>
 
-        <CardContent className="space-y-3 p-5 md:p-6">
+        <CardContent className={`relative space-y-3 p-5 md:p-6${item.condition ? " pt-7" : ""}`}>
+          {item.condition ? (
+            <Badge
+              variant="secondary"
+              className="absolute left-5 top-0 z-30 -translate-y-1/2 rounded-full border border-white/20 bg-[#0D0D0F]/90 px-3 py-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-[#F6F3EE] shadow-md backdrop-blur-md"
+            >
+              {conditionLabel(item.condition)}
+            </Badge>
+          ) : null}
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               {item.brand ? (
@@ -199,6 +542,7 @@ export default function Landing() {
   const [loadingListings, setLoadingListings] = useState(true);
   const [categorySections, setCategorySections] = useState<CategorySection[]>([]);
   const [campaigns, setCampaigns] = useState<any[]>([]);
+  const [heroWordIdx, setHeroWordIdx] = useState(0);
 
   const { scrollYProgress } = useScroll({
     target: heroRef,
@@ -224,6 +568,18 @@ export default function Landing() {
     };
   }, []);
 
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setHeroWordIdx((i) => (i + 1) % HERO_ROTATING_WORDS.length);
+    }, 3200);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const listingCount = useMemo(
+    () => categorySections.reduce((sum, s) => sum + s.items.length, 0),
+    [categorySections],
+  );
+
   const bannerAds: BannerAd[] =
     campaigns.length > 0
       ? campaigns.map((campaign: any, index: number) => ({
@@ -236,6 +592,12 @@ export default function Landing() {
           buttonLabel: campaign.buttonLabel || "Shop Now",
         }))
       : fallbackBanners;
+
+  const heroSlides = useMemo<HeroShowcaseSlide[]>(() => {
+    const fromCampaigns = bannerAds.map(bannerToHeroSlide);
+    if (fromCampaigns.length > 0) return fromCampaigns;
+    return buildDefaultHeroSlides();
+  }, [bannerAds]);
 
   useEffect(() => {
     const loadHomepageListings = async () => {
@@ -294,106 +656,135 @@ export default function Landing() {
       />
       <Header />
 
-      <section ref={heroRef} className="page-with-navbar pb-16 md:pb-20">
+      <section ref={heroRef} className="page-with-navbar pb-6 md:pb-8">
         <div className="luxury-container">
-          <div className="relative grid gap-10 lg:gap-16 lg:grid-cols-[1.12fr_minmax(0,0.88fr)] items-center">
-            <div className="absolute -left-[20%] -top-[38%] h-[460px] w-[460px] rounded-full bg-brand-warmBeige/25 blur-[130px] dark:bg-[hsl(38_40%_22%/0.35)]" aria-hidden />
+          <div className="hero-viewport-fit relative min-h-0">
+            <div
+              className="pointer-events-none absolute -left-[15%] top-[5%] h-[min(520px,70vw)] w-[min(520px,70vw)] rounded-full bg-[radial-gradient(circle,hsl(43_59%_63%/0.14),transparent_68%)] blur-2xl"
+              aria-hidden
+            />
+            <div
+              className="pointer-events-none absolute right-[-8%] bottom-[10%] h-72 w-72 rounded-full bg-brand-warmBeige/30 blur-[100px] dark:bg-[hsl(38_40%_22%/0.4)]"
+              aria-hidden
+            />
 
-            <div className="relative">
-              <div
-                ref={grainRef}
-                aria-hidden
-                className="luxury-grain pointer-events-none absolute -inset-6 rounded-[36px] transition-transform ease-out"
-                style={{ transitionDuration: "2800ms" }}
-              />
+            <div className="relative grid h-full min-h-0 items-start gap-6 lg:grid-cols-[minmax(0,1.02fr)_minmax(0,0.98fr)] lg:items-stretch lg:gap-5">
+              <motion.div
+                initial={{ opacity: 0, y: 28 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.75, ease: [0.25, 0.46, 0.45, 1] }}
+                className="relative flex h-full w-full flex-col"
+              >
+                <div
+                  ref={grainRef}
+                  aria-hidden
+                  className="luxury-grain pointer-events-none absolute -inset-4 rounded-[2rem] opacity-60"
+                  style={{ transitionDuration: "2800ms" }}
+                />
 
-              <motion.div initial={{ opacity: 0, y: 32 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: [0.25, 0.46, 0.45, 1] }}>
-                <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-border/50 bg-secondary/55 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.28em] text-muted-foreground backdrop-blur-xl">
-                  <Badge variant="secondary" className="rounded-full border-transparent bg-transparent px-2 py-0 text-[10px] tracking-[0.22em] text-foreground">
-                    Curated
-                  </Badge>
-                  <span className="h-px w-6 bg-border" />
-                  <span>Pakistan resale</span>
+                <div className="glass-card relative flex h-full min-h-0 flex-col overflow-hidden rounded-[1.5rem] border border-border/50 p-4 shadow-[var(--shadow-md)] sm:p-5 lg:p-5 xl:rounded-[1.65rem]">
+                  <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-[hsl(43_59%_63%/0.1)] blur-2xl" aria-hidden />
+                  <div className="pointer-events-none absolute left-0 top-5 h-16 w-[2px] rounded-full bg-gradient-to-b from-[#E4C88A] via-[#D6B36A] to-transparent" aria-hidden />
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-[hsl(43_59%_63%/0.25)] bg-[hsl(43_59%_63%/0.08)] px-2.5 py-1">
+                      <Sparkles className="h-3 w-3 text-[hsl(43_59%_55%)]" />
+                      <span className="text-[9px] font-semibold uppercase tracking-[0.26em] text-foreground">Resale atelier</span>
+                    </div>
+                    <span className="hidden font-mono text-[9px] uppercase tracking-[0.22em] text-muted-foreground sm:inline">Est. 2024</span>
+                  </div>
+
+                  <div className="mt-3 min-h-[1.25rem] overflow-hidden">
+                    <AnimatePresence mode="wait">
+                      <motion.p
+                        key={HERO_ROTATING_WORDS[heroWordIdx]}
+                        initial={{ opacity: 0, y: 14 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -14 }}
+                        transition={{ duration: 0.45 }}
+                        className="text-[11px] font-semibold uppercase tracking-[0.32em] text-[hsl(43_59%_48%)] dark:text-[hsl(43_59%_68%)]"
+                      >
+                        Now featuring — {HERO_ROTATING_WORDS[heroWordIdx]}
+                      </motion.p>
+                    </AnimatePresence>
+                  </div>
+
+                  <h1 className="mt-2 max-w-[13ch] text-balance">
+                    <span className="section-title block !text-[1.85rem] !leading-[1.05] sm:!text-[2.15rem] lg:!text-[2.35rem]">
+                      Pre-loved
+                    </span>
+                    <span className="section-title mt-0 block bg-gradient-to-r from-[hsl(43_59%_42%)] via-[hsl(43_59%_55%)] to-[hsl(33_30%_45%)] bg-clip-text !text-[1.85rem] !leading-[1.05] text-transparent sm:!text-[2.15rem] lg:!text-[2.35rem] dark:from-[#E4C88A] dark:via-[#D6B36A] dark:to-[#C9A86A]">
+                      silhouettes.
+                    </span>
+                  </h1>
+
+                  <p className="brand-serif mt-2 text-base italic leading-snug text-muted-foreground lg:text-lg">
+                    Curated wardrobes, thoughtfully resold.
+                  </p>
+
+                  <p className="mt-2 line-clamp-2 text-[12px] leading-snug text-muted-foreground lg:text-[13px]">
+                    Bridal, luxury, footwear & editorial finds — authenticated listings across Pakistan.
+                  </p>
+
+                  <div className="mt-3 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-border/50 bg-border/50">
+                    {[
+                      { value: listingCount > 0 ? `${listingCount}+` : "100+", label: "Live edits" },
+                      { value: "16+", label: "Cities" },
+                      { value: "100%", label: "Moderated" },
+                    ].map((stat) => (
+                      <div key={stat.label} className="bg-background/80 px-2 py-2.5 text-center backdrop-blur-md dark:bg-card/50">
+                        <p className="brand-serif text-lg leading-none lg:text-xl">{stat.value}</p>
+                        <p className="mt-1 text-[8px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{stat.label}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                    <Link href="/categories" className="sm:flex-1">
+                      <Button
+                        className="btn-shimmer-hover group relative h-9 w-full overflow-hidden rounded-full text-[10px] uppercase tracking-[0.18em] shadow-[0_12px_32px_-14px_hsla(43,59%,40%,0.4)] sm:h-10"
+                      >
+                        <span className="flex items-center justify-center gap-2">
+                          Shop marketplace
+                          <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
+                        </span>
+                      </Button>
+                    </Link>
+                    <Link href="/sell" className="sm:flex-1">
+                      <Button
+                        variant="outline"
+                        className="h-9 w-full rounded-full border-border/55 bg-background/50 text-[10px] uppercase tracking-[0.16em] backdrop-blur-md hover:border-[hsl(43_59%_63%/0.4)] sm:h-10"
+                      >
+                        List an artifact
+                      </Button>
+                    </Link>
+                  </div>
+
+                  <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/40 pt-3">
+                    {HERO_TRUST.map(({ icon: Icon, label }) => (
+                      <div key={label} className="flex items-center gap-1.5 text-[9px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-full border border-[hsl(43_59%_63%/0.2)] bg-[hsl(43_59%_63%/0.06)]">
+                          <Icon className="h-3 w-3 text-[hsl(43_59%_55%)]" />
+                        </span>
+                        <span className="hidden sm:inline">{label}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
+              </motion.div>
 
-                <h1 className="section-title mt-10 max-w-[22ch] text-balance !text-[2.75rem] tracking-tighter md:!text-5xl lg:!text-[3.85rem] lg:leading-[1.02]">
-                  Pre-loved silhouettes.<span className="mt-4 block font-light italic text-[0.5em] leading-snug text-muted-foreground md:mt-5">Curated wardrobes, thoughtfully resold.</span>
-                </h1>
-
-                <p className="mt-10 max-w-xl text-[15px] leading-[1.75] text-muted-foreground md:text-lg">
-                  Bridal, luxury, footwear, handbags, and editorial finds — authenticated listings, considerate sellers, effortless discovery.
-                </p>
-
-                <div className="mt-12 flex flex-wrap gap-4">
-                  <Link href="/categories">
-                    <Button
-                      variant="default"
-                      size="lg"
-                      className="group relative overflow-hidden rounded-full px-9 text-[11px] uppercase tracking-[0.2em] md:h-12"
-                    >
-                      <span className="flex items-center gap-2 transition-transform duration-500 group-hover:translate-x-px">
-                        Shop Marketplace
-                        <ArrowRight className="h-4 w-4 transition-transform duration-500 group-hover:translate-x-1" />
-                      </span>
-                    </Button>
-                  </Link>
-                  <Link href="/sell">
-                    <Button
-                      variant="outline"
-                      size="lg"
-                      className="rounded-full border-border/60 bg-background/40 px-9 text-[11px] uppercase tracking-[0.2em] backdrop-blur-xl md:h-12 hover:border-[hsl(var(--brand-gold)/0.35)]"
-                    >
-                      List an Artifact
-                    </Button>
-                  </Link>
-                </div>
-
-                <div className="mt-16 grid gap-4 sm:grid-cols-3">
-                  {["Verified Sellers", "Secure Checkout", "Nationwide Delivery"].map((point, i) => (
-                    <motion.div
-                      key={point}
-                      initial={{ opacity: 0, y: 12 }}
-                      whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ delay: i * 0.08 }}
-                      className="rounded-2xl border border-border/45 bg-background/55 p-4 text-sm shadow-[var(--shadow-2xs)] backdrop-blur-xl dark:bg-card/40"
-                    >
-                      <CheckCircle2 className="mb-3 h-4 w-4 text-brand-gold" />
-                      <p className="text-[13px] font-medium">{point}</p>
-                    </motion.div>
-                  ))}
+              <motion.div
+                initial={{ opacity: 0, x: 24 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.8, delay: 0.15, ease: [0.25, 0.46, 0.45, 1] }}
+                className="relative flex h-full min-h-[280px] w-full flex-col sm:min-h-[320px] lg:min-h-0"
+              >
+                <div className="pointer-events-none absolute -inset-3 rounded-[2rem] bg-gradient-to-br from-[hsl(43_59%_63%/0.15)] to-transparent opacity-80 blur-xl" aria-hidden />
+                <div className="relative h-full min-h-[inherit] flex-1">
+                  <HeroShowcaseCarousel slides={heroSlides} imageY={imageY} className="h-full" />
                 </div>
               </motion.div>
             </div>
-
-            <motion.div initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12, duration: 0.75, ease: [0.25, 0.46, 0.45, 1] }} className="relative">
-              <div className="editorial-photo relative isolate min-h-[420px] overflow-hidden lg:min-h-[520px]">
-                <motion.div style={{ y: imageY }} className="relative h-[110%] w-full origin-center">
-                  <img
-                    src={bannerAds[0]?.image || fallbackBanners[0].image}
-                    alt="Fashion hero"
-                    className="absolute inset-x-[-6%] top-[-5%] h-[115%] w-[112%] max-w-none object-cover"
-                  />
-                </motion.div>
-                <div className="absolute inset-0 bg-gradient-to-br from-[hsl(43_59%_63%/0.12)] via-transparent to-[#0D0D0F]/50 mix-blend-multiply dark:opacity-90" />
-
-                <div className="absolute inset-x-8 bottom-8 rounded-2xl border border-white/15 bg-black/50 p-6 text-white shadow-[0_36px_90px_-48px_rgba(0,0,0,0.85)] backdrop-blur-2xl">
-                  <p className="text-[10px] uppercase tracking-[0.32em] text-[#E8DDD0]/90">Editor&apos;s Highlight</p>
-                  <p className="brand-serif mt-3 text-[1.95rem] leading-tight">{bannerAds[0]?.title || fallbackBanners[0].title}</p>
-                  <p className="mt-3 text-[14px] text-white/82">{bannerAds[0]?.subtitle || fallbackBanners[0].subtitle}</p>
-                  <Button
-                    variant="secondary"
-                    className="mt-6 rounded-full border border-white/20 bg-[#F6F3EE] px-6 text-[11px] uppercase tracking-[0.16em] text-brand-charcoal hover:bg-[#E8DDD0]"
-                    onClick={() => navigate(bannerAds[0]?.href || fallbackBanners[0].href)}
-                  >
-                    {bannerAds[0]?.buttonLabel || "Enter Edit"}
-                  </Button>
-                </div>
-              </div>
-              <motion.div animate={{ y: [-4, 4, -4] }} transition={{ repeat: Infinity, duration: 7, ease: "easeInOut" }} className="pointer-events-none absolute -right-4 top-24 hidden xl:block rounded-full border border-border/40 bg-background/80 px-6 py-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-foreground shadow-[var(--shadow-sm)] backdrop-blur-xl dark:bg-card/70 dark:text-brand-gold">
-                New season rotation
-              </motion.div>
-            </motion.div>
           </div>
         </div>
       </section>
@@ -402,40 +793,56 @@ export default function Landing() {
         <div className="luxury-container">
           <motion.div initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between mb-12">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-muted-foreground">Campaign Journal</p>
-              <h2 className="brand-serif mt-2 text-[2.05rem] leading-tight md:text-5xl">Featured Stories</h2>
-              <p className="mt-4 max-w-lg text-muted-foreground">Limited edits and seasonal wardrobes from trusted sellers nationwide.</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-muted-foreground">Shop by category</p>
+              <h2 className="brand-serif mt-2 text-[2.05rem] leading-tight md:text-5xl">Curated wardrobes</h2>
+              <p className="mt-4 max-w-lg text-muted-foreground">Browse pre-loved pieces by occasion — from bridal couture to everyday casual.</p>
             </div>
             <Link href="/categories">
               <Button variant="outline" className="rounded-full border-border/65 px-6 text-[10px] uppercase tracking-[0.2em]">
-                Explore Full Archive
+                View all listings
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </Link>
           </motion.div>
 
-          <div className="grid gap-6 lg:gap-10 sm:grid-cols-2">
-            {bannerAds.slice(0, 2).map((ad, i) => (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+            {[...CATEGORY_SHOWCASE, ...CATEGORY_SHOWCASE_ADDITIONAL].map((category, i) => (
               <motion.article
-                key={ad.id}
-                initial={{ opacity: 0, y: 26 }}
+                key={category.name}
+                initial={{ opacity: 0, y: 24 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: "-10% 0px" }}
-                transition={{ duration: 0.55, delay: i * 0.06 }}
-                className="group editorial-photo relative isolate min-h-[260px] cursor-pointer overflow-hidden sm:min-h-[300px]"
-                onClick={() => navigate(ad.href)}
+                viewport={{ once: true, margin: "-8% 0px" }}
+                transition={{ duration: 0.5, delay: i * 0.07, ease: [0.33, 1, 0.68, 1] }}
+                className="group editorial-photo relative isolate aspect-[3/4] min-h-[280px] cursor-pointer overflow-hidden sm:min-h-[320px]"
+                onClick={() => navigate(`/categories?category=${encodeURIComponent(category.name)}`)}
+                role="link"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    navigate(`/categories?category=${encodeURIComponent(category.name)}`);
+                  }
+                }}
               >
-                <img src={ad.image} alt={ad.title} className="absolute inset-0 h-full w-full object-cover transition-transform duration-1000 ease-out group-hover:scale-[1.04]" />
-                <div className={`absolute inset-0 bg-gradient-to-r ${ad.bgColor} opacity-95`} />
-                <div className="relative flex h-full flex-col justify-end gap-4 p-7 text-white">
-                  <Badge className="w-fit rounded-full border border-white/35 bg-black/35 px-3 py-1 text-[9px] font-semibold uppercase tracking-[0.28em] text-white backdrop-blur-lg">
-                    Special Drop
+                <img
+                  src={category.image}
+                  alt={category.name}
+                  className="absolute inset-0 h-full w-full object-cover transition-transform duration-1000 ease-out group-hover:scale-[1.06]"
+                />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0D0D0F]/88 via-[#0D0D0F]/25 to-transparent opacity-95" />
+                <div className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100 bg-[radial-gradient(ellipse_at_50%_100%,hsl(43_59%_63%/0.18),transparent_58%)]" />
+                <div className="relative flex h-full flex-col justify-end gap-3 p-6 text-[#F6F3EE]">
+                  <Badge className="w-fit rounded-full border border-white/25 bg-black/40 px-3 py-1 text-[9px] font-semibold uppercase tracking-[0.24em] text-white backdrop-blur-md">
+                    Category
                   </Badge>
                   <div>
-                    <h3 className="brand-serif text-[1.95rem] leading-tight md:text-[2.35rem]">{ad.title}</h3>
-                    <p className="mt-3 max-w-xl text-[14px] text-white/86">{ad.subtitle}</p>
+                    <h3 className="brand-serif text-2xl leading-tight md:text-[1.65rem]">{category.name}</h3>
+                    <p className="mt-2 text-[12px] uppercase tracking-[0.18em] text-white/75">{category.tagline}</p>
                   </div>
-                  <ChevronRight className="absolute right-8 top-10 h-5 w-5 text-white opacity-65 transition-opacity group-hover:opacity-100 rotate-[-40deg]" />
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.16em] text-[#D6B36A] opacity-90 transition-all duration-300 group-hover:gap-2.5 group-hover:opacity-100">
+                    Shop now
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </span>
                 </div>
               </motion.article>
             ))}

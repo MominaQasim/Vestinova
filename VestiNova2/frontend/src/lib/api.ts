@@ -530,5 +530,69 @@ export const adminAPI = {
   },
 };
 
+// Payments API (simple commission endpoints)
+export const paymentAPI = {
+  estimateCommission: async (price: number, priorityLabel: string) => {
+    return apiRequest('/payments/estimate-commission', {
+      method: 'POST',
+      body: JSON.stringify({ price, priorityLabel }),
+    });
+  },
+
+  createCommission: async (price: number, priorityLabel: string, purposeMeta?: any) => {
+    return apiRequest('/payments/create-commission', {
+      method: 'POST',
+      body: JSON.stringify({ price, priorityLabel, purposeMeta }),
+    });
+  },
+
+  confirm: async (paymentId: string) => {
+    return apiRequest(`/payments/confirm/${paymentId}`, {
+      method: 'POST',
+    });
+  },
+};
+
+// Promotions API
+export const promotionAPI = {
+  getTiers: async () => {
+    return apiRequest('/promotions/tiers');
+  },
+
+  purchasePromotion: async (listingId: string, tier: string) => {
+    return apiRequest('/promotions/purchase', {
+      method: 'POST',
+      body: JSON.stringify({ listingId, tier }),
+    });
+  },
+
+  confirmPromotion: async (paymentId: string) => {
+    return apiRequest(`/promotions/confirm/${paymentId}`, {
+      method: 'POST',
+    });
+  },
+
+  getMyPromotions: async () => {
+    return apiRequest('/promotions/my');
+  },
+
+  getListingPromotion: async (listingId: string) => {
+    return apiRequest(`/promotions/listing/${listingId}`);
+  },
+
+  cancelPromotion: async (promotionId: string) => {
+    return apiRequest(`/promotions/cancel/${promotionId}`, {
+      method: 'POST',
+    });
+  },
+
+  createPromotionWithReceipt: async (formData: FormData) => {
+    return apiRequest('/promotions/create-with-receipt', {
+      method: 'POST',
+      body: formData,
+    });
+  },
+};
+
 export default { authAPI, userAPI, listingAPI, orderAPI, savedItemAPI, conversationAPI, reviewAPI, reportAPI, campaignAPI, adminAPI };
 

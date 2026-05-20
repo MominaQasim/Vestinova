@@ -49,45 +49,6 @@ const campaignSnapshotSchema = new mongoose.Schema({
   },
 }, { _id: false });
 
-const sellFasterSchema = new mongoose.Schema({
-  enabled: {
-    type: Boolean,
-    default: false,
-  },
-  priorityLabel: {
-    type: String,
-    enum: ['standard', 'featured', 'urgent'],
-    default: 'standard',
-  },
-  expectedSaleDays: {
-    type: Number,
-    min: [1, 'Expected sale days must be at least 1'],
-    max: [60, 'Expected sale days cannot exceed 60'],
-    default: null,
-  },
-  bestContactTime: {
-    type: String,
-    enum: ['anytime', 'morning', 'afternoon', 'evening'],
-    default: 'anytime',
-  },
-  allowAutoPriceDrop: {
-    type: Boolean,
-    default: false,
-  },
-  autoPriceDropPercent: {
-    type: Number,
-    min: [1, 'Auto price drop percent must be at least 1'],
-    max: [30, 'Auto price drop percent cannot exceed 30'],
-    default: null,
-  },
-  quickTips: {
-    type: String,
-    trim: true,
-    maxlength: [280, 'Sell faster note cannot exceed 280 characters'],
-    default: '',
-  },
-}, { _id: false });
-
 const listingSchema = new mongoose.Schema({
   seller: {
     type: mongoose.Schema.Types.ObjectId,
@@ -102,10 +63,6 @@ const listingSchema = new mongoose.Schema({
   campaignSnapshot: {
     type: campaignSnapshotSchema,
     default: null,
-  },
-  sellFaster: {
-    type: sellFasterSchema,
-    default: () => ({ enabled: false }),
   },
   title: {
     type: String,

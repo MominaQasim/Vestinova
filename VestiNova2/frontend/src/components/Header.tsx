@@ -123,7 +123,7 @@ export function Header({ isLoggedIn = false }: HeaderProps) {
       >
         <div className="hidden md:flex items-center justify-center gap-3 border-b border-border/40 bg-secondary/25 px-6 py-2 text-[10px] font-medium uppercase tracking-[0.28em] text-muted-foreground">
           <Sparkles className="h-3.5 w-3.5 text-brand-gold shrink-0" />
-          <span className="truncate">Curated second-hand fashion • Pakistan-wide delivery</span>
+          <span className="truncate">Curated second-hand fashion • Nation-wide delivery</span>
         </div>
 
         <div

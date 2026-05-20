@@ -885,8 +885,8 @@ export default function Dashboard() {
     <div className="min-h-screen bg-background">
       <Header isLoggedIn />
 
-      <SidebarProvider style={sidebarStyle as React.CSSProperties}>
-        <div className="flex min-h-screen w-full flex-1 pt-[7.25rem] md:pt-[8.25rem]">
+      <SidebarProvider className="sidebar-below-navbar" style={sidebarStyle as React.CSSProperties}>
+        <div className="flex min-h-screen w-full flex-1 page-with-navbar">
           <Sidebar className="border-r border-border/55 bg-sidebar/85 backdrop-blur-xl">
             <SidebarHeader className="border-b border-border/40 p-5">
               <div className="flex items-center gap-3 rounded-2xl border border-border/50 bg-card/60 p-2 pr-3">
@@ -1370,9 +1370,6 @@ export default function Dashboard() {
                             <div className="flex items-center gap-3">
                               <p className="text-lg font-bold text-primary">Rs. {purchase.totalPrice.toLocaleString()}</p>
                               <Badge variant="outline">Qty: {purchase.quantity}</Badge>
-                              <Badge variant={purchase.status === "cancelled" ? "destructive" : "default"}>
-                                {purchase.status === "cancelled" ? "Cancelled" : "Delivered"}
-                              </Badge>
                             </div>
                             <p className="text-xs text-muted-foreground mt-2">Purchased on {purchase.purchasedAt}</p>
                           </div>
@@ -1437,9 +1434,6 @@ export default function Dashboard() {
                               <div className="flex flex-wrap items-center gap-3">
                                 <p className="text-lg font-bold text-primary">Rs. {totalPrice.toLocaleString()}</p>
                                 <Badge variant="outline">Qty: {quantity}</Badge>
-                                <Badge variant={order.status === "cancelled" ? "destructive" : "default"}>
-                                  {order.status === "cancelled" ? "Cancelled" : order.status === "delivered" ? "Delivered" : "In Progress"}
-                                </Badge>
                               </div>
                               <p className="text-xs text-muted-foreground mt-2">
                                 Sold on {order.createdAt ? new Date(order.createdAt).toLocaleDateString() : "-"}

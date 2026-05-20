@@ -14,9 +14,19 @@ import {
   Tag,
   Loader2,
   Zap,
+  Sparkles,
+  Shield,
+  ImagePlus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,10 +38,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Switch } from "@/components/ui/switch";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
-import { campaignAPI, listingAPI } from "@/lib/api";
+import { campaignAPI, listingAPI, promotionAPI } from "@/lib/api";
 import { LISTING_CATEGORIES } from "@/lib/listingCategories";
 
 const conditions = [
@@ -43,8 +52,64 @@ const conditions = [
 
 const cities = [
   "Lahore", "Karachi", "Islamabad", "Rawalpindi", "Faisalabad",
-  "Multan", "Gujranwala", "Peshawar", "Quetta", "Sialkot"
+  "Multan", "Gujranwala", "Peshawar", "Quetta", "Sialkot", "Gujrat", "Jehlum", "Kharian", "LalaMusa", "Wazirabad", "Sargodah",
 ];
+
+const STEPS = [
+  { id: "01", label: "Imagery", hint: "Up to 5 editorial shots" },
+  { id: "02", label: "Story", hint: "Title, aisle & condition" },
+  { id: "03", label: "Value", hint: "Pricing & visibility" },
+];
+
+function FormSection({
+  step,
+  icon: Icon,
+  title,
+  subtitle,
+  children,
+  className,
+}: {
+  step: string;
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  subtitle?: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 18 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: "-8%" }}
+      transition={{ duration: 0.5, ease: [0.25, 0.46, 0.45, 1] }}
+      className={cn(
+        "glass-card overflow-hidden rounded-[1.75rem] border border-border/50 shadow-[var(--shadow-sm)]",
+        className,
+      )}
+    >
+      <div className="flex items-start gap-4 border-b border-border/40 bg-gradient-to-r from-[hsl(43_59%_63%/0.08)] via-transparent to-transparent px-5 py-5 sm:px-7">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[hsl(43_59%_63%/0.35)] bg-gradient-to-br from-[#E4C88A]/25 via-background to-muted/30 shadow-inner">
+          <Icon className="h-5 w-5 text-[hsl(43_59%_48%)] dark:text-[hsl(43_59%_68%)]" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-muted-foreground">Step {step}</p>
+          <h2 className="brand-serif mt-1 text-xl leading-tight sm:text-2xl">{title}</h2>
+          {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
+        </div>
+      </div>
+      <div className="space-y-5 p-5 sm:p-7">{children}</div>
+    </motion.section>
+  );
+}
+
+function FieldLabel({ htmlFor, children, required }: { htmlFor?: string; children: React.ReactNode; required?: boolean }) {
+  return (
+    <Label htmlFor={htmlFor} className="text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">
+      {children}
+      {required ? <span className="ml-1 text-[hsl(43_59%_55%)]">*</span> : null}
+    </Label>
+  );
+}
 
 export default function SellItem() {
   const [, navigate] = useLocation();
@@ -53,6 +118,12 @@ export default function SellItem() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [campaignsLoading, setCampaignsLoading] = useState(false);
   const [campaigns, setCampaigns] = useState<any[]>([]);
+  const [selectedPromotionTier, setSelectedPromotionTier] = useState<string | null>(null);
+  const [promotionReceiptFile, setPromotionReceiptFile] = useState<File | null>(null);
+  const [promotionReceiptPreview, setPromotionReceiptPreview] = useState<string | null>(null);
+  const [promotionTiers, setPromotionTiers] = useState<any[]>([]);
+  const [showReceiptUpload, setShowReceiptUpload] = useState(false);
+  const [pendingTierSelection, setPendingTierSelection] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     title: "",
     category: "",
@@ -66,13 +137,6 @@ export default function SellItem() {
     color: "",
     location: "",
     campaignId: "",
-    sellFasterEnabled: false,
-    sellFasterPriorityLabel: "standard",
-    sellFasterExpectedSaleDays: "",
-    sellFasterBestContactTime: "anytime",
-    sellFasterAllowAutoPriceDrop: false,
-    sellFasterAutoPriceDropPercent: "",
-    sellFasterQuickTips: "",
   });
 
   useEffect(() => {
@@ -91,6 +155,20 @@ export default function SellItem() {
     };
 
     loadCampaigns();
+  }, []);
+
+  useEffect(() => {
+    const loadPromotionTiers = async () => {
+      try {
+        const response = await promotionAPI.getTiers();
+        setPromotionTiers((response as any).tiers || []);
+      } catch (error) {
+        console.error("Failed to load promotion tiers", error);
+        setPromotionTiers([]);
+      }
+    };
+
+    loadPromotionTiers();
   }, []);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -129,22 +207,6 @@ export default function SellItem() {
       return;
     }
 
-    if (formData.sellFasterEnabled) {
-      const expectedDays = Number(formData.sellFasterExpectedSaleDays);
-      if (!Number.isInteger(expectedDays) || expectedDays < 1 || expectedDays > 60) {
-        alert("For Sell Faster, expected sale days must be between 1 and 60");
-        return;
-      }
-
-      if (formData.sellFasterAllowAutoPriceDrop) {
-        const dropPercent = Number(formData.sellFasterAutoPriceDropPercent);
-        if (!Number.isInteger(dropPercent) || dropPercent < 1 || dropPercent > 30) {
-          alert("Auto price drop percent must be between 1 and 30");
-          return;
-        }
-      }
-    }
-
     if (images.length === 0) {
       alert("Please upload at least one image");
       return;
@@ -166,19 +228,34 @@ export default function SellItem() {
       if (formData.color) payload.append("color", formData.color);
       if (formData.campaignId) payload.append("campaignId", formData.campaignId);
       payload.append("negotiable", "true");
-      payload.append("sellFasterEnabled", String(formData.sellFasterEnabled));
-      payload.append("sellFasterPriorityLabel", formData.sellFasterPriorityLabel);
-      payload.append("sellFasterExpectedSaleDays", formData.sellFasterExpectedSaleDays);
-      payload.append("sellFasterBestContactTime", formData.sellFasterBestContactTime);
-      payload.append("sellFasterAllowAutoPriceDrop", String(formData.sellFasterAllowAutoPriceDrop));
-      payload.append("sellFasterAutoPriceDropPercent", formData.sellFasterAutoPriceDropPercent);
-      payload.append("sellFasterQuickTips", formData.sellFasterQuickTips);
 
       images.forEach((img) => payload.append("images", img.file));
 
+      // Create listing
       const response = await listingAPI.createListing(payload);
       if (!response.success) {
         throw new Error(response.message || "Failed to create listing");
+      }
+
+      const listingId = (response as any).listing?._id;
+
+      // If a promotion tier was selected with receipt, apply it to the listing
+      if (selectedPromotionTier && promotionReceiptFile && listingId) {
+        try {
+          const receiptPayload = new FormData();
+          receiptPayload.append("listingId", listingId);
+          receiptPayload.append("tier", selectedPromotionTier);
+          receiptPayload.append("receipt", promotionReceiptFile);
+          
+          // Submit promotion with receipt
+          const promoResponse = await promotionAPI.createPromotionWithReceipt(receiptPayload);
+          if (!promoResponse.success) {
+            console.error("Promotion creation warning:", promoResponse.message);
+          }
+        } catch (promoError: any) {
+          console.error("Promotion application warning:", promoError.message);
+          // Continue anyway - listing was created successfully
+        }
       }
 
       setSubmitted(true);
@@ -192,6 +269,62 @@ export default function SellItem() {
     }
   };
 
+  const handleTierSelection = (tier: string) => {
+    // If already selecting this tier, deselect it
+    if (selectedPromotionTier === tier) {
+      setSelectedPromotionTier(null);
+      setPromotionReceiptFile(null);
+      setPromotionReceiptPreview(null);
+      return;
+    }
+
+    // Show receipt upload dialog
+    setPendingTierSelection(tier);
+    setShowReceiptUpload(true);
+  };
+
+  const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      alert("Please upload an image file");
+      return;
+    }
+
+    const preview = URL.createObjectURL(file);
+    setPromotionReceiptFile(file);
+    setPromotionReceiptPreview(preview);
+  };
+
+  const confirmReceiptAndTier = () => {
+    if (!promotionReceiptFile) {
+      alert("Please upload a receipt image");
+      return;
+    }
+
+    if (!pendingTierSelection) {
+      alert("Tier not selected");
+      return;
+    }
+
+    // Confirm selection
+    setSelectedPromotionTier(pendingTierSelection);
+    setShowReceiptUpload(false);
+    setPendingTierSelection(null);
+    alert("✓ Receipt uploaded! Your listing will be promoted with the " + pendingTierSelection.toUpperCase() + " tier.");
+  };
+
+  const cancelReceiptUpload = () => {
+    setShowReceiptUpload(false);
+    setPendingTierSelection(null);
+    if (promotionReceiptPreview) {
+      URL.revokeObjectURL(promotionReceiptPreview);
+    }
+    setPromotionReceiptFile(null);
+    setPromotionReceiptPreview(null);
+  };
+
   const calculateDiscount = () => {
     if (formData.originalPrice && formData.sellingPrice) {
       const original = parseFloat(formData.originalPrice);
@@ -203,197 +336,219 @@ export default function SellItem() {
     return 0;
   };
 
+  const discountPct = calculateDiscount();
+  const coverPreview = images[0]?.preview;
+  const selectedCampaign = campaigns.find(
+    (c: any) => String(c.id || c._id) === String(formData.campaignId),
+  );
+
   if (submitted) {
     return (
-      <div className="min-h-screen bg-background">
+      <div className="relative min-h-screen overflow-hidden bg-background">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_-10%,hsl(43_59%_63%/0.18),transparent_55%)]" />
         <Header isLoggedIn />
-        <div className="flex items-center justify-center min-h-[80vh] px-4">
-            <Card className="mx-auto max-w-lg w-full rounded-[2rem] border-border/55 bg-card/90 text-center shadow-[var(--shadow-md)] backdrop-blur-xl">
-            <CardContent className="p-12">
-              <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center mx-auto mb-6">
-                <CheckCircle2 className="h-8 w-8 text-white" />
+        <div className="luxury-container flex min-h-[80vh] items-center justify-center px-4 py-16">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.6, ease: [0.25, 0.46, 0.45, 1] }}
+            className="glass-card w-full max-w-lg rounded-[2rem] border border-border/50 p-10 text-center shadow-[var(--shadow-md)] sm:p-12"
+          >
+            <div className="relative mx-auto mb-8 flex h-20 w-20 items-center justify-center">
+              <div className="absolute inset-0 rounded-full bg-gradient-to-br from-[#E4C88A] via-[#D6B36A] to-[#A67C52] opacity-30 blur-xl" />
+              <div className="relative flex h-16 w-16 items-center justify-center rounded-full border border-[hsl(43_59%_63%/0.45)] bg-gradient-to-br from-[#E4C88A] to-[#A67C52] text-[#0D0D0F]">
+                <CheckCircle2 className="h-8 w-8" />
               </div>
-              <h2 className="text-2xl font-bold mb-4">Item Listed Successfully!</h2>
-              <p className="text-muted-foreground mb-6">
-                Your item has been submitted for admin review. It will be visible to buyers after approval.
-              </p>
-              <div className="space-y-3">
-                <Button 
-                  className="w-full bg-primary text-primary-foreground"
-                  onClick={() => navigate("/dashboard")}
-                >
-                  View My Listings
-                </Button>
-                <Button 
-                  variant="outline" 
-                  className="w-full"
-                  onClick={() => {
-                    setSubmitted(false);
-                    setFormData({
-                      title: "", category: "", description: "", originalPrice: "",
-                      sellingPrice: "", quantity: "1", condition: "", size: "", brand: "", color: "", location: "", campaignId: "",
-                      sellFasterEnabled: false, sellFasterPriorityLabel: "standard", sellFasterExpectedSaleDays: "",
-                      sellFasterBestContactTime: "anytime", sellFasterAllowAutoPriceDrop: false, sellFasterAutoPriceDropPercent: "", sellFasterQuickTips: ""
-                    });
-                    images.forEach((img) => URL.revokeObjectURL(img.preview));
-                    setImages([]);
-                  }}
-                >
-                  List Another Item
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+            </div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-muted-foreground">Submission received</p>
+            <h2 className="brand-serif mt-3 text-3xl">Your piece enters the archive</h2>
+            <p className="mt-4 text-muted-foreground leading-relaxed">
+              Moderators are reviewing your listing. Once approved, it goes live for buyers across Pakistan.
+            </p>
+            <div className="mt-8 flex flex-col gap-3">
+              <Button
+                className="btn-shimmer-hover h-12 w-full overflow-hidden rounded-full text-[11px] uppercase tracking-[0.18em]"
+                onClick={() => navigate("/dashboard")}
+              >
+                View my listings
+              </Button>
+              <Button
+                variant="outline"
+                className="h-11 w-full rounded-full text-[11px] uppercase tracking-[0.16em]"
+                onClick={() => {
+                  setSubmitted(false);
+                  setFormData({
+                    title: "",
+                    category: "",
+                    description: "",
+                    originalPrice: "",
+                    sellingPrice: "",
+                    quantity: "1",
+                    condition: "",
+                    size: "",
+                    brand: "",
+                    color: "",
+                    location: "",
+                    campaignId: "",
+                  });
+                  images.forEach((img) => URL.revokeObjectURL(img.preview));
+                  setImages([]);
+                  setSelectedPromotionTier(null);
+                  setPromotionReceiptFile(null);
+                  setPromotionReceiptPreview(null);
+                }}
+              >
+                List another piece
+              </Button>
+            </div>
+          </motion.div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="relative min-h-screen overflow-x-hidden bg-background">
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_45%_at_80%_0%,hsl(43_59%_63%/0.12),transparent_50%)]" />
+      <div className="luxury-grain pointer-events-none fixed inset-0 z-0" />
       <Header isLoggedIn />
-      
-      {/* Hero Section */}
-      <section className="page-with-navbar border-b border-border/35 bg-gradient-to-br from-secondary/25 via-background to-transparent pb-12">
-        <div className="luxury-container pt-10 md:pt-12">
-          <Button variant="ghost" className="group mb-10 gap-2 rounded-full px-5 text-[11px] uppercase tracking-[0.22em] text-muted-foreground hover:text-foreground" onClick={() => navigate("/dashboard")}>
+
+      <section className="page-with-navbar relative border-b border-border/35 pb-10">
+        <div className="luxury-container pt-8 md:pt-10">
+          <Button
+            variant="ghost"
+            className="group mb-8 gap-2 rounded-full px-4 text-[10px] uppercase tracking-[0.22em] text-muted-foreground hover:text-foreground"
+            onClick={() => navigate("/dashboard")}
+          >
             <ArrowLeft className="h-4 w-4 transition group-hover:-translate-x-1" />
             Back to dashboard
           </Button>
 
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55 }} className="max-w-4xl">
-            <Badge variant="secondary" className="rounded-full border border-border/50 px-4 py-1 text-[10px] uppercase tracking-[0.32em] backdrop-blur-sm">
-              Concierge listing desk
-            </Badge>
-            <h1 className="section-title mt-6 text-[2.65rem] md:text-5xl">
-              Release a piece <span className="text-muted-foreground">into the archive.</span>
-            </h1>
-            <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-              Provide honest detail, imagery, and polish so moderators can usher your listing faster.
-            </p>
+          <div className="grid gap-10 lg:grid-cols-[1.15fr_minmax(0,0.85fr)] lg:items-end">
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55 }}>
+              <Badge className="rounded-full border border-[hsl(43_59%_63%/0.35)] bg-[hsl(43_59%_63%/0.1)] px-4 py-1 text-[10px] font-semibold uppercase tracking-[0.32em] text-[hsl(43_59%_48%)]">
+                <Sparkles className="mr-1.5 inline h-3 w-3" />
+                Concierge listing studio
+              </Badge>
+              <h1 className="section-title mt-5 text-[2.4rem] leading-[1.05] md:text-[3.25rem]">
+                Curate your <span className="text-muted-foreground">next listing</span>
+              </h1>
+              <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground md:text-lg">
+                A editorial-first flow — imagery, story, and value — crafted for faster moderation and stronger buyer trust.
+              </p>
+            </motion.div>
 
-            <motion.ol className="mt-12 grid gap-3 md:grid-cols-3" initial="hidden" animate="show" variants={{ hidden: {}, show: { transition: { staggerChildren: 0.08 } } }}>
-              {[
-                { label: "Imagery", descriptor: "Five angles" },
-                { label: "Essentials", descriptor: "Specs & story" },
-                { label: "Visibility", descriptor: "Pricing & city" },
-              ].map((step, i) => (
-                <motion.li
-                  key={step.label}
-                  variants={{ hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0 } }}
-                  className="rounded-2xl border border-border/50 bg-background/70 p-4 backdrop-blur"
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.55, delay: 0.1 }}
+              className="grid grid-cols-3 gap-2 sm:gap-3"
+            >
+              {STEPS.map((step) => (
+                <div
+                  key={step.id}
+                  className="rounded-2xl border border-border/50 bg-background/60 px-3 py-3 backdrop-blur-md sm:px-4 sm:py-4"
                 >
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.32em] text-muted-foreground">{`0${i + 1}`}</p>
-                  <p className="brand-serif mt-2 text-xl">{step.label}</p>
-                  <p className="text-xs text-muted-foreground">{step.descriptor}</p>
-                </motion.li>
+                  <p className="text-[9px] font-semibold uppercase tracking-[0.28em] text-[hsl(43_59%_55%)]">{step.id}</p>
+                  <p className="brand-serif mt-1 text-base sm:text-lg">{step.label}</p>
+                  <p className="mt-0.5 hidden text-[10px] text-muted-foreground sm:block">{step.hint}</p>
+                </div>
               ))}
-            </motion.ol>
-          </motion.div>
+            </motion.div>
+          </div>
         </div>
       </section>
 
-      {/* Form Section */}
-      <section className="pb-24 pt-8">
-        <div className="max-w-4xl mx-auto px-4 md:px-6">
-          <div className="space-y-6">
-            {/* Images Upload */}
-            <Card className="rounded-[2rem] border-border/55 bg-card/85 shadow-[var(--shadow-sm)] backdrop-blur-sm">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Camera className="h-5 w-5 text-primary" />
-                  Product Images
-                </CardTitle>
-                <CardDescription>
-                  Add up to 5 high-quality photos of your item (Required)
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <section className="relative pb-28 pt-6">
+        <div className="luxury-container">
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-12">
+            <div className="min-w-0 space-y-7">
+              <FormSection step="01" icon={Camera} title="Visual story" subtitle="First photo becomes your marketplace cover.">
+                <div className="grid grid-cols-4 gap-2 sm:gap-3">
                   {images.map((img, index) => (
-                    <div key={index} className="relative aspect-square rounded-lg overflow-hidden border-2 border-border">
-                      <img src={img.preview} alt={`Upload ${index + 1}`} className="w-full h-full object-cover" />
+                    <div
+                      key={index}
+                      className={cn(
+                        "group relative overflow-hidden rounded-2xl border border-border/55 bg-muted/30",
+                        index === 0 ? "col-span-2 row-span-2 aspect-[3/4]" : "col-span-1 aspect-square",
+                      )}
+                    >
+                      <img src={img.preview} alt={`Upload ${index + 1}`} className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+                      {index === 0 ? (
+                        <span className="absolute left-2 top-2 rounded-full bg-[#0D0D0F]/85 px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.16em] text-[#F6F3EE]">
+                          Cover
+                        </span>
+                      ) : null}
                       <button
+                        type="button"
                         onClick={() => removeImage(index)}
-                        className="absolute top-2 right-2 w-6 h-6 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center"
+                        className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-[#0D0D0F]/80 text-[#F6F3EE] backdrop-blur transition hover:bg-destructive"
                       >
-                        <X className="h-4 w-4" />
+                        <X className="h-3.5 w-3.5" />
                       </button>
                     </div>
                   ))}
-                  {images.length < 5 && (
-                    <label className="aspect-square rounded-lg border-2 border-dashed border-border hover:border-primary transition-colors flex flex-col items-center justify-center gap-2 text-muted-foreground hover:text-primary cursor-pointer">
-                      <Upload className="h-6 w-6" />
-                      <span className="text-xs">Upload</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        className="hidden"
-                        onChange={handleImageUpload}
-                      />
+                  {images.length < 5 ? (
+                    <label
+                      className={cn(
+                        "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[hsl(43_59%_63%/0.35)] bg-gradient-to-br from-[hsl(43_59%_63%/0.06)] to-transparent text-muted-foreground transition hover:border-[hsl(43_59%_63%/0.55)] hover:text-foreground",
+                        images.length === 0 ? "col-span-4 aspect-[16/9] sm:aspect-[2/1]" : images.length === 1 ? "col-span-2 aspect-[3/4]" : "col-span-1 aspect-square",
+                      )}
+                    >
+                      <ImagePlus className="h-7 w-7 text-[hsl(43_59%_55%)]" />
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.2em]">Add photos</span>
+                      <span className="text-[10px] text-muted-foreground">{images.length}/5</span>
+                      <input type="file" accept="image/*" multiple className="hidden" onChange={handleImageUpload} />
                     </label>
-                  )}
+                  ) : null}
                 </div>
-                <p className="text-xs text-muted-foreground mt-3">
-                  * First image will be the cover photo. JPG, PNG or WEBP. Max 5MB each.
+                <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Shield className="h-3.5 w-3.5 shrink-0" />
+                  Natural light, full garment in frame. JPG, PNG or WEBP — max 5MB each.
                 </p>
-              </CardContent>
-            </Card>
+              </FormSection>
 
-            {/* Basic Information */}
-            <Card className="rounded-[2rem] border-border/55 bg-card/85 shadow-[var(--shadow-sm)] backdrop-blur-sm">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <FileText className="h-5 w-5 text-primary" />
-                  Basic Information
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
+              <FormSection step="02" icon={FileText} title="Piece details" subtitle="Tell the story buyers need to trust your listing.">
                 <div className="space-y-2">
-                  <Label htmlFor="title">Item Title *</Label>
+                  <FieldLabel htmlFor="title" required>
+                    Item title
+                  </FieldLabel>
                   <Input
                     id="title"
-                    placeholder="e.g., Red Bridal Lehenga - Designer Wear"
+                    placeholder="e.g., Maria B bridal lehenga — ivory gold"
+                    className="h-11 rounded-xl border-border/55 bg-background/80"
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   />
                 </div>
 
-                <div className="grid md:grid-cols-2 gap-4">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="category">Category *</Label>
+                    <FieldLabel htmlFor="category" required>
+                      Aisle / category
+                    </FieldLabel>
                     <Select value={formData.category} onValueChange={(v) => setFormData({ ...formData, category: v })}>
-                      <SelectTrigger id="category">
+                      <SelectTrigger id="category" className="h-11 rounded-xl border-border/55 bg-background/80">
                         <SelectValue placeholder="Select category" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="rounded-xl">
                         {LISTING_CATEGORIES.map((cat) => (
-                          <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="condition">Condition *</Label>
-                    <Select value={formData.condition} onValueChange={(v) => setFormData({ ...formData, condition: v })}>
-                      <SelectTrigger id="condition">
-                        <SelectValue placeholder="Select condition" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {conditions.map((cond) => (
-                          <SelectItem key={cond.value} value={cond.value}>{cond.label}</SelectItem>
+                          <SelectItem key={cat} value={cat}>
+                            {cat}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="quantity">Available Quantity *</Label>
+                    <FieldLabel htmlFor="quantity" required>
+                      Quantity
+                    </FieldLabel>
                     <Input
                       id="quantity"
                       type="number"
                       min={1}
+                      className="h-11 rounded-xl border-border/55 bg-background/80"
                       value={formData.quantity}
                       onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
                     />
@@ -401,84 +556,101 @@ export default function SellItem() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="description">Description</Label>
+                  <FieldLabel required>Condition</FieldLabel>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {conditions.map((cond) => (
+                      <button
+                        key={cond.value}
+                        type="button"
+                        onClick={() => setFormData({ ...formData, condition: cond.value })}
+                        className={cn(
+                          "rounded-xl border px-4 py-3 text-left text-sm transition-all duration-300",
+                          formData.condition === cond.value
+                            ? "border-[hsl(43_59%_63%/0.5)] bg-gradient-to-br from-[#E4C88A]/20 via-background to-muted/30 shadow-[0_8px_24px_-12px_hsla(43,59%,45%,0.35)]"
+                            : "border-border/55 bg-background/50 text-muted-foreground hover:border-border hover:text-foreground",
+                        )}
+                      >
+                        <span className="block text-[10px] font-semibold uppercase tracking-[0.18em]">
+                          {cond.value.replace("-", " ")}
+                        </span>
+                        <span className="mt-1 block text-xs leading-snug opacity-90">{cond.label.split(" - ")[1] || cond.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <FieldLabel htmlFor="description">Description</FieldLabel>
                   <Textarea
                     id="description"
-                    placeholder="Describe your item, its features, and why you're selling it..."
-                    className="min-h-[120px]"
+                    placeholder="Fabric, fit, occasion worn, alterations, and why you're passing it on..."
+                    className="min-h-[128px] rounded-xl border-border/55 bg-background/80 resize-y"
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                   />
                 </div>
 
-                <div className="grid md:grid-cols-3 gap-4">
+                <div className="grid gap-4 sm:grid-cols-3">
                   <div className="space-y-2">
-                    <Label htmlFor="brand">Brand</Label>
+                    <FieldLabel htmlFor="brand">Brand</FieldLabel>
                     <Input
                       id="brand"
-                      placeholder="e.g., Maria.B"
+                      placeholder="Maria B, Sana Safinaz..."
+                      className="h-11 rounded-xl border-border/55 bg-background/80"
                       value={formData.brand}
                       onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
                     />
                   </div>
-
                   <div className="space-y-2">
-                    <Label htmlFor="size">Size</Label>
+                    <FieldLabel htmlFor="size">Size</FieldLabel>
                     <Input
                       id="size"
-                      placeholder="e.g., Medium, 38"
+                      placeholder="M, 38, Free size"
+                      className="h-11 rounded-xl border-border/55 bg-background/80"
                       value={formData.size}
                       onChange={(e) => setFormData({ ...formData, size: e.target.value })}
                     />
                   </div>
-
                   <div className="space-y-2">
-                    <Label htmlFor="color">Color</Label>
+                    <FieldLabel htmlFor="color">Color</FieldLabel>
                     <Input
                       id="color"
-                      placeholder="e.g., Red, Blue"
+                      placeholder="Ivory, emerald..."
+                      className="h-11 rounded-xl border-border/55 bg-background/80"
                       value={formData.color}
                       onChange={(e) => setFormData({ ...formData, color: e.target.value })}
                     />
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              </FormSection>
 
-            {/* Pricing */}
-            <Card className="rounded-[2rem] border-border/55 bg-card/85 shadow-[var(--shadow-sm)] backdrop-blur-sm">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <DollarSign className="h-5 w-5 text-primary" />
-                  Pricing
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid md:grid-cols-2 gap-4">
+              <FormSection step="03" icon={DollarSign} title="Value & reach" subtitle="Set fair pricing and where buyers can find you.">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="originalPrice">Original Price (PKR)</Label>
+                    <FieldLabel htmlFor="originalPrice">Original price (PKR)</FieldLabel>
                     <div className="relative">
-                      <span className="absolute left-3 top-3 text-muted-foreground">Rs.</span>
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-medium text-muted-foreground">Rs.</span>
                       <Input
                         id="originalPrice"
                         type="number"
-                        placeholder="50000"
-                        className="pl-12"
+                        placeholder="50,000"
+                        className="h-11 rounded-xl border-border/55 bg-background/80 pl-12"
                         value={formData.originalPrice}
                         onChange={(e) => setFormData({ ...formData, originalPrice: e.target.value })}
                       />
                     </div>
                   </div>
-
                   <div className="space-y-2">
-                    <Label htmlFor="sellingPrice">Your Selling Price (PKR) *</Label>
+                    <FieldLabel htmlFor="sellingPrice" required>
+                      Your price (PKR)
+                    </FieldLabel>
                     <div className="relative">
-                      <span className="absolute left-3 top-3 text-muted-foreground">Rs.</span>
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm font-medium text-[hsl(43_59%_48%)]">Rs.</span>
                       <Input
                         id="sellingPrice"
                         type="number"
-                        placeholder="25000"
-                        className="pl-12"
+                        placeholder="25,000"
+                        className="h-11 rounded-xl border-[hsl(43_59%_63%/0.35)] bg-background/80 pl-12 font-medium"
                         value={formData.sellingPrice}
                         onChange={(e) => setFormData({ ...formData, sellingPrice: e.target.value })}
                       />
@@ -486,41 +658,54 @@ export default function SellItem() {
                   </div>
                 </div>
 
-                {calculateDiscount() > 0 && (
-                  <div className="flex items-center gap-2 p-3 rounded-lg bg-green-50 dark:bg-green-950/20">
-                    <CheckCircle2 className="h-5 w-5 text-green-600" />
-                    <p className="text-sm font-medium text-green-600">
-                      Great! You're offering {calculateDiscount()}% discount
+                {discountPct > 0 ? (
+                  <div className="flex items-center gap-3 rounded-2xl border border-[hsl(43_59%_63%/0.3)] bg-gradient-to-r from-[hsl(43_59%_63%/0.12)] to-transparent px-4 py-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0D0D0F] text-[#F6F3EE]">
+                      <Tag className="h-4 w-4" />
+                    </div>
+                    <p className="text-sm">
+                      <span className="font-semibold text-foreground">{discountPct}% off</span>
+                      <span className="text-muted-foreground"> — compelling for sale campaigns</span>
                     </p>
                   </div>
-                )}
-              </CardContent>
-            </Card>
+                ) : null}
 
-            {/* Campaign Selection */}
-            <Card className="rounded-[2rem] border-border/55 bg-card/85 shadow-[var(--shadow-sm)] backdrop-blur-sm">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Tag className="h-5 w-5 text-primary" />
-                  Campaign (Optional)
-                </CardTitle>
-                <CardDescription>
-                  Post this item directly into an active campaign so buyers discover it faster.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
+                <div className="space-y-2">
+                  <FieldLabel htmlFor="location" required>
+                    City
+                  </FieldLabel>
+                  <Select value={formData.location} onValueChange={(v) => setFormData({ ...formData, location: v })}>
+                    <SelectTrigger id="location" className="h-11 rounded-xl border-border/55 bg-background/80">
+                      <MapPin className="mr-2 h-4 w-4 shrink-0 text-[hsl(43_59%_55%)]" />
+                      <SelectValue placeholder="Select your city" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl max-h-64">
+                      {cities.map((city) => (
+                        <SelectItem key={city} value={city}>
+                          {city}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </FormSection>
+
+              <FormSection step="—" icon={Tag} title="Campaign spotlight" subtitle="Optional — join an active editorial campaign.">
                 {campaignsLoading ? (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Loading active campaigns...
+                    Loading campaigns...
                   </div>
                 ) : (
                   <>
-                    <Select value={formData.campaignId || "none"} onValueChange={(v) => setFormData({ ...formData, campaignId: v === "none" ? "" : v })}>
-                      <SelectTrigger>
+                    <Select
+                      value={formData.campaignId || "none"}
+                      onValueChange={(v) => setFormData({ ...formData, campaignId: v === "none" ? "" : v })}
+                    >
+                      <SelectTrigger className="h-11 rounded-xl border-border/55 bg-background/80">
                         <SelectValue placeholder="Select campaign" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="rounded-xl">
                         <SelectItem value="none">No campaign</SelectItem>
                         {campaigns.map((campaign: any) => (
                           <SelectItem key={campaign.id || campaign._id} value={String(campaign.id || campaign._id)}>
@@ -529,212 +714,230 @@ export default function SellItem() {
                         ))}
                       </SelectContent>
                     </Select>
+                    {selectedCampaign ? (
+                      <div className="rounded-2xl border border-border/50 bg-muted/25 p-4">
+                        <p className="brand-serif text-lg">{selectedCampaign.title}</p>
+                        <p className="mt-1 text-sm text-muted-foreground">{selectedCampaign.subtitle}</p>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <Badge variant="outline" className="rounded-full text-[10px] uppercase tracking-[0.14em]">
+                            Min {selectedCampaign.minDiscount || 0}% off
+                          </Badge>
+                          <Badge variant="outline" className="rounded-full text-[10px] uppercase tracking-[0.14em]">
+                            {Array.isArray(selectedCampaign.categoryFilters) && selectedCampaign.categoryFilters.length > 0
+                              ? selectedCampaign.categoryFilters.join(", ")
+                              : "All aisles"}
+                          </Badge>
+                        </div>
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </FormSection>
 
-                    {formData.campaignId && (() => {
-                      const selectedCampaign = campaigns.find((campaign: any) => String(campaign.id || campaign._id) === String(formData.campaignId));
-                      if (!selectedCampaign) return null;
-
+              <FormSection step="+" icon={Zap} title="Visibility boost" subtitle="Optional paid promotion — upload receipt after payment.">
+                {promotionTiers.length === 0 ? (
+                  <p className="py-4 text-center text-sm text-muted-foreground">Loading promotion tiers...</p>
+                ) : (
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {promotionTiers.map((tier: any, tierIdx: number) => {
+                      const isSelected = selectedPromotionTier === tier.tier;
+                      const hasReceipt = isSelected && promotionReceiptFile;
                       return (
-                        <div className="rounded-lg border bg-muted/20 p-3 text-sm">
-                          <p className="font-medium mb-1">{selectedCampaign.title}</p>
-                          <p className="text-muted-foreground mb-2">{selectedCampaign.subtitle}</p>
-                          <div className="flex flex-wrap gap-2 text-xs">
-                            <Badge variant="outline">Min discount: {selectedCampaign.minDiscount || 0}%</Badge>
-                            <Badge variant="outline">
-                              Categories: {Array.isArray(selectedCampaign.categoryFilters) && selectedCampaign.categoryFilters.length > 0
-                                ? selectedCampaign.categoryFilters.join(", ")
-                                : "All"}
-                            </Badge>
-                          </div>
-                        </div>
-                      );
-                    })()}
-                  </>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Sell Faster */}
-            <Card className="rounded-[2rem] border-border/55 bg-card/85 shadow-[var(--shadow-sm)] backdrop-blur-sm">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Zap className="h-5 w-5 text-primary" />
-                  Sell Faster (Optional)
-                </CardTitle>
-                <CardDescription>
-                  Add extra selling preferences to make your listing more conversion-focused like professional marketplaces.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center justify-between rounded-lg border p-3">
-                  <div>
-                    <p className="font-medium">Enable Sell Faster</p>
-                    <p className="text-xs text-muted-foreground">Tell buyers your urgency and preferred deal conditions.</p>
-                  </div>
-                  <Switch
-                    checked={formData.sellFasterEnabled}
-                    onCheckedChange={(checked) =>
-                      setFormData({
-                        ...formData,
-                        sellFasterEnabled: checked,
-                        sellFasterAllowAutoPriceDrop: checked ? formData.sellFasterAllowAutoPriceDrop : false,
-                      })
-                    }
-                  />
-                </div>
-
-                {formData.sellFasterEnabled && (
-                  <>
-                    <div className="grid md:grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor="sellFasterPriorityLabel">Priority Level</Label>
-                        <Select
-                          value={formData.sellFasterPriorityLabel}
-                          onValueChange={(v) => setFormData({ ...formData, sellFasterPriorityLabel: v })}
+                        <motion.button
+                          key={tier.tier}
+                          type="button"
+                          onClick={() => handleTierSelection(tier.tier)}
+                          whileHover={{ y: -3 }}
+                          whileTap={{ scale: 0.98 }}
+                          className={cn(
+                            "relative rounded-2xl border p-5 text-left transition-all duration-300",
+                            hasReceipt
+                              ? "border-emerald-500/50 bg-emerald-500/5 ring-1 ring-emerald-500/30"
+                              : isSelected
+                                ? "border-[hsl(43_59%_63%/0.55)] bg-gradient-to-br from-[#E4C88A]/15 via-background to-transparent shadow-[0_12px_40px_-16px_hsla(43,59%,45%,0.4)]"
+                                : "border-border/55 bg-background/40 hover:border-[hsl(43_59%_63%/0.35)]",
+                            tierIdx === 1 && "sm:-translate-y-1",
+                          )}
                         >
-                          <SelectTrigger id="sellFasterPriorityLabel">
-                            <SelectValue placeholder="Select priority" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="standard">Standard</SelectItem>
-                            <SelectItem value="featured">Featured</SelectItem>
-                            <SelectItem value="urgent">Urgent Sale</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="sellFasterExpectedSaleDays">Expected Sale Timeline (Days)</Label>
-                        <Input
-                          id="sellFasterExpectedSaleDays"
-                          type="number"
-                          min={1}
-                          max={60}
-                          placeholder="e.g., 7"
-                          value={formData.sellFasterExpectedSaleDays}
-                          onChange={(e) => setFormData({ ...formData, sellFasterExpectedSaleDays: e.target.value })}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="sellFasterBestContactTime">Best Contact Time</Label>
-                      <Select
-                        value={formData.sellFasterBestContactTime}
-                        onValueChange={(v) => setFormData({ ...formData, sellFasterBestContactTime: v })}
-                      >
-                        <SelectTrigger id="sellFasterBestContactTime">
-                          <SelectValue placeholder="Select contact time" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="anytime">Anytime</SelectItem>
-                          <SelectItem value="morning">Morning</SelectItem>
-                          <SelectItem value="afternoon">Afternoon</SelectItem>
-                          <SelectItem value="evening">Evening</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div className="space-y-3 rounded-lg border p-3">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="font-medium">Allow Auto Price Drop</p>
-                          <p className="text-xs text-muted-foreground">Enable automatic price drop if item is unsold.</p>
-                        </div>
-                        <Switch
-                          checked={formData.sellFasterAllowAutoPriceDrop}
-                          onCheckedChange={(checked) =>
-                            setFormData({
-                              ...formData,
-                              sellFasterAllowAutoPriceDrop: checked,
-                              sellFasterAutoPriceDropPercent: checked ? formData.sellFasterAutoPriceDropPercent : "",
-                            })
-                          }
-                        />
-                      </div>
-
-                      {formData.sellFasterAllowAutoPriceDrop && (
-                        <div className="space-y-2">
-                          <Label htmlFor="sellFasterAutoPriceDropPercent">Auto Price Drop (%)</Label>
-                          <Input
-                            id="sellFasterAutoPriceDropPercent"
-                            type="number"
-                            min={1}
-                            max={30}
-                            placeholder="e.g., 10"
-                            value={formData.sellFasterAutoPriceDropPercent}
-                            onChange={(e) => setFormData({ ...formData, sellFasterAutoPriceDropPercent: e.target.value })}
-                          />
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="sellFasterQuickTips">Quick Seller Note</Label>
-                      <Textarea
-                        id="sellFasterQuickTips"
-                        placeholder="e.g., Can dispatch same day, serious buyers only, price slightly negotiable"
-                        className="min-h-[90px]"
-                        maxLength={280}
-                        value={formData.sellFasterQuickTips}
-                        onChange={(e) => setFormData({ ...formData, sellFasterQuickTips: e.target.value })}
-                      />
-                      <p className="text-xs text-muted-foreground text-right">
-                        {formData.sellFasterQuickTips.length}/280
-                      </p>
-                    </div>
-                  </>
+                          {isSelected ? (
+                            <span
+                              className={cn(
+                                "absolute right-3 top-3 rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em]",
+                                hasReceipt ? "bg-emerald-600 text-white" : "bg-[#0D0D0F] text-[#F6F3EE]",
+                              )}
+                            >
+                              {hasReceipt ? "Receipt ok" : "Selected"}
+                            </span>
+                          ) : null}
+                          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[hsl(43_59%_48%)]">{tier.tier}</p>
+                          <p className="brand-serif mt-2 text-2xl">Rs. {tier.cost?.toLocaleString("en-PK")}</p>
+                          <p className="mt-1 text-xs text-muted-foreground">{tier.days} days · one-time</p>
+                          {tier.benefits?.length > 0 ? (
+                            <ul className="mt-4 space-y-1.5 border-t border-border/40 pt-3">
+                              {tier.benefits.slice(0, 3).map((benefit: string, idx: number) => (
+                                <li key={idx} className="flex gap-2 text-[11px] text-muted-foreground">
+                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[hsl(43_59%_55%)]" />
+                                  {benefit}
+                                </li>
+                              ))}
+                            </ul>
+                          ) : null}
+                          {!isSelected ? (
+                            <p className="mt-3 text-[10px] italic text-muted-foreground">Tap to add receipt</p>
+                          ) : null}
+                        </motion.button>
+                      );
+                    })}
+                  </div>
                 )}
-              </CardContent>
-            </Card>
+              </FormSection>
 
-            {/* Location */}
-            <Card className="rounded-[2rem] border-border/55 bg-card/85 shadow-[var(--shadow-sm)] backdrop-blur-sm">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <MapPin className="h-5 w-5 text-primary" />
-                  Location
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  <Label htmlFor="location">City *</Label>
-                  <Select value={formData.location} onValueChange={(v) => setFormData({ ...formData, location: v })}>
-                    <SelectTrigger id="location">
-                      <SelectValue placeholder="Select your city" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {cities.map((city) => (
-                        <SelectItem key={city} value={city}>{city}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Submit Buttons */}
-            <div className="flex gap-4">
-              <Button
-                type="button"
-                variant="outline"
-                className="flex-1"
-                onClick={() => navigate("/dashboard")}
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={handleSubmit}
-                disabled={isSubmitting}
-                className="flex-1 gap-2 bg-primary text-primary-foreground hover:bg-primary/90"
-              >
-                <Package className="h-4 w-4" />
-                {isSubmitting ? "Listing..." : "List Item"}
-              </Button>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-12 rounded-full border-border/60 px-8 text-[11px] uppercase tracking-[0.16em]"
+                  onClick={() => navigate("/dashboard")}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleSubmit}
+                  disabled={isSubmitting}
+                  className="btn-shimmer-hover h-12 flex-1 overflow-hidden rounded-full px-10 text-[11px] uppercase tracking-[0.18em] sm:max-w-xs sm:flex-none"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Publishing...
+                    </>
+                  ) : (
+                    <>
+                      <Package className="mr-2 h-4 w-4" />
+                      Publish listing
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
+
+            <aside className="hidden lg:block">
+              <div className="sticky top-[calc(var(--site-header-offset)+1.5rem)] space-y-4">
+                <div className="glass-card overflow-hidden rounded-[1.75rem] border border-border/50 shadow-[var(--shadow-md)]">
+                  <div className="relative aspect-[3/4] bg-muted/40">
+                    {coverPreview ? (
+                      <img src={coverPreview} alt="Preview" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full flex-col items-center justify-center gap-3 text-muted-foreground">
+                        <Upload className="h-10 w-10 opacity-40" />
+                        <p className="text-[10px] uppercase tracking-[0.2em]">Live preview</p>
+                      </div>
+                    )}
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-background/90 via-transparent to-transparent" />
+                    {formData.condition ? (
+                      <span className="absolute left-4 top-4 rounded-full border border-white/20 bg-[#0D0D0F]/90 px-3 py-1 text-[9px] font-semibold uppercase tracking-[0.18em] text-[#F6F3EE]">
+                        {formData.condition.replace("-", " ")}
+                      </span>
+                    ) : null}
+                    {discountPct > 0 ? (
+                      <span className="absolute right-4 top-4 rounded-full border border-brand-gold/35 bg-[#0D0D0F] px-3 py-1 text-[9px] font-semibold uppercase tracking-[0.16em] text-[#F6F3EE]">
+                        −{discountPct}%
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="space-y-3 p-5">
+                    {formData.brand ? (
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[hsl(43_59%_48%)]">{formData.brand}</p>
+                    ) : null}
+                    {formData.category ? (
+                      <p className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{formData.category}</p>
+                    ) : null}
+                    <h3 className="brand-serif line-clamp-2 text-xl leading-snug">
+                      {formData.title || "Your listing title"}
+                    </h3>
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <span className="text-lg font-medium">
+                        {formData.sellingPrice ? `Rs. ${Number(formData.sellingPrice).toLocaleString()}` : "Rs. —"}
+                      </span>
+                      {formData.originalPrice ? (
+                        <span className="text-sm text-muted-foreground line-through">
+                          Rs. {Number(formData.originalPrice).toLocaleString()}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                      {formData.location || "Select city"}
+                    </p>
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-dashed border-[hsl(43_59%_63%/0.35)] bg-muted/20 p-4 text-center">
+                  <Shield className="mx-auto h-5 w-5 text-[hsl(43_59%_55%)]" />
+                  <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                    Listings are moderated before going live. Complete every required field for fastest approval.
+                  </p>
+                </div>
+              </div>
+            </aside>
           </div>
         </div>
       </section>
+
+      <Dialog open={showReceiptUpload} onOpenChange={(open) => !open && cancelReceiptUpload()}>
+        <DialogContent className="max-w-lg rounded-[1.75rem] border-border/55 bg-background/95 p-0 sm:max-w-md">
+          <DialogHeader className="border-b border-border/40 px-6 py-5 text-left">
+            <DialogTitle className="brand-serif flex items-center gap-2 text-2xl">
+              <Camera className="h-5 w-5 text-[hsl(43_59%_55%)]" />
+              Payment receipt
+            </DialogTitle>
+            <DialogDescription>
+              Upload proof of payment for the <span className="font-medium text-foreground">{pendingTierSelection?.toUpperCase()}</span> boost tier.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 px-6 py-5">
+            {promotionReceiptPreview ? (
+              <div className="relative aspect-video overflow-hidden rounded-2xl border border-border/55 bg-muted/30">
+                <img src={promotionReceiptPreview} alt="Receipt" className="h-full w-full object-contain" />
+              </div>
+            ) : (
+              <label className="flex aspect-video cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-[hsl(43_59%_63%/0.35)] bg-muted/20 transition hover:border-[hsl(43_59%_63%/0.55)]">
+                <Upload className="h-8 w-8 text-[hsl(43_59%_55%)]" />
+                <span className="text-sm font-medium">Upload receipt image</span>
+                <input type="file" accept="image/*" className="hidden" onChange={handleReceiptUpload} />
+              </label>
+            )}
+            {pendingTierSelection ? (
+              (() => {
+                const tierData = promotionTiers.find((t: any) => t.tier === pendingTierSelection);
+                return tierData ? (
+                  <div className="rounded-xl border border-border/50 bg-muted/25 p-4 text-sm">
+                    <div className="flex justify-between py-1">
+                      <span className="text-muted-foreground">Tier</span>
+                      <span className="font-medium capitalize">{tierData.tier}</span>
+                    </div>
+                    <div className="flex justify-between py-1">
+                      <span className="text-muted-foreground">Duration</span>
+                      <span>{tierData.days} days</span>
+                    </div>
+                    <div className="flex justify-between py-1">
+                      <span className="text-muted-foreground">Cost</span>
+                      <span className="font-medium">Rs. {tierData.cost?.toLocaleString("en-PK")}</span>
+                    </div>
+                  </div>
+                ) : null;
+              })()
+            ) : null}
+            <div className="flex gap-3 pb-1">
+              <Button variant="outline" className="flex-1 rounded-full" onClick={cancelReceiptUpload}>
+                Cancel
+              </Button>
+              <Button className="flex-1 rounded-full" onClick={confirmReceiptAndTier} disabled={!promotionReceiptFile}>
+                <CheckCircle2 className="mr-2 h-4 w-4" />
+                Confirm
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Footer />
     </div>

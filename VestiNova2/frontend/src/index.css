@@ -68,6 +68,9 @@
   --tracking-normal: 0em;
   --spacing: 0.25rem;
 
+  /* Floating navbar: outer pt + nav row (+ md promo strip). Keep in sync with Header.tsx */
+  --site-header-offset: 5.5rem;
+
 /* Fallback for older browsers */
   --sidebar-primary-border: hsl(var(--sidebar-primary));
   --sidebar-primary-border: hsl(from hsl(var(--sidebar-primary)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
@@ -95,6 +98,12 @@
   /* Fallback for older browsers */
   --destructive-border: hsl(var(--destructive));
   --destructive-border: hsl(from hsl(var(--destructive)) h s calc(l + var(--opaque-button-border-intensity)) / alpha);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --site-header-offset: 9.5rem;
+  }
 }
 
 .dark {
@@ -344,7 +353,28 @@
   }
 
   .page-with-navbar {
-    @apply pt-[7.25rem] md:pt-[8.25rem];
+    padding-top: var(--site-header-offset);
+  }
+
+  /* Homepage hero: one screen below floating header */
+  .hero-viewport-fit {
+    height: calc(100svh - var(--site-header-offset) - 1rem);
+    max-height: calc(100svh - var(--site-header-offset) - 1rem);
+    min-height: 0;
+  }
+
+  @media (max-width: 1023px) {
+    .hero-viewport-fit {
+      height: auto;
+      max-height: none;
+    }
+  }
+
+  /* Dashboard: shadcn sidebar is fixed to viewport top — offset below floating header */
+  .sidebar-below-navbar [data-slot="sidebar-container"] {
+    top: var(--site-header-offset);
+    bottom: auto;
+    height: calc(100svh - var(--site-header-offset));
   }
 
   .soft-panel {
@@ -454,9 +484,10 @@
   }
 
   .editorial-photo {
-    @apply rounded-3xl overflow-hidden border border-border/60 shadow-xl dark:border-white/[0.08];
+    @apply overflow-hidden border border-border/60 shadow-xl dark:border-white/[0.08];
     box-shadow:
       var(--shadow-md),
-      0 28px 64px hsl(0 0% 0% / 0.12);
+      0 28px 64px hsl(0 0% 0% / 0.12),
+      0 0 0 1px hsl(43 59% 63% / 0.06);
   }
 }
